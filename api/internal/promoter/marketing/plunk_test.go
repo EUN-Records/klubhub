@@ -98,7 +98,10 @@ func TestPlunkSendFailures(t *testing.T) {
 }
 
 func TestNewPlunkNeedsKeyAndSecret(t *testing.T) {
-	for _, s := range []string{`{}`, `{"api_key":"k"}`, `{"webhook_secret":"w"}`, `{"api_key":"k","webhook_secret":"w","base_url":"ftp://x"}`, `not json`} {
+	for _, s := range []string{`{}`, `{"api_key":"k"}`, `{"webhook_secret":"w"}`, `{"api_key":"k","webhook_secret":"w","base_url":"ftp://x"}`,
+		// The API key must never cross the network in cleartext; plain http is loopback-only.
+		`{"api_key":"k","webhook_secret":"w","base_url":"http://plunk.example"}`,
+		`{"api_key":"k","webhook_secret":"w","base_url":"http://localhost.evil.example"}`, `not json`} {
 		if _, err := NewPlunk([]byte(s)); err == nil {
 			t.Errorf("%s: accepted", s)
 		}

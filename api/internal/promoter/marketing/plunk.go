@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -51,8 +52,10 @@ func NewPlunk(settings []byte) (*Plunk, error) {
 	if s.BaseURL == "" {
 		s.BaseURL = "https://api.useplunk.com"
 	}
-	if u, err := url.Parse(s.BaseURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return nil, errors.New("plunk: base_url must be an absolute http(s) url")
+	u, err := url.Parse(s.BaseURL)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname()))) {
+		// The API key rides on every request, so plain http is only for a local test server.
+		return nil, errors.New("plunk: base_url must be an absolute https url (http only for localhost)")
 	}
 	s.BaseURL = strings.TrimRight(s.BaseURL, "/")
 	return &Plunk{s: s, client: &http.Client{
@@ -60,6 +63,11 @@ func NewPlunk(settings []byte) (*Plunk, error) {
 		// A redirect would replay the body and Idempotency-Key elsewhere.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
+}
+
+func isLoopback(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || (ip != nil && ip.IsLoopback())
 }
 
 // SendMarketing posts one message; the Plunk email id is the provider id
