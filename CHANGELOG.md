@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Go 1.26.12 and `golang.org/x/net` v0.64.0 clear new govulncheck findings in
+  `net/http` and `mime/multipart` (GO-2026-7037, 7039, 7049, 7051, 7052).
+
 ## [1.3.1] - 2026-11-28
 
 ### Security
