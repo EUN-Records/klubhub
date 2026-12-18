@@ -100,7 +100,7 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   for (const feature of [
     'Tracklist artwork', 'Social scheduling', 'Press kits',
     'Gig tracking', 'Rider templates', 'Booking outreach', 'Invoices and agreements', 'E-invoices',
-    'Expenses and receipts',
+    'Expenses and receipts', 'Resident Advisor import',
   ]) {
     assert.ok(html.includes(feature), feature);
   }
@@ -116,8 +116,9 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   // Only tracklist sources the parser really reads are claimed.
   assert.doesNotMatch(html, /1001/);
   assert.match(html, /Rekordbox history export/);
-  // Resident Advisor integration is intentionally not marketed for now.
-  assert.doesNotMatch(html, /Resident Advisor|\bRA\b|ra\.co/);
+  // Resident Advisor import is claimed with its limits: on request only, not in the demo.
+  assert.match(html, /only contacts Resident Advisor when you start an import/);
+  assert.match(html, /Not available in the browser demo/);
   // The e-invoice claim is scoped: the EU standard is named, and the US is
   // covered for invoicing only, never claimed as an e-invoice format.
   assert.match(html, /EN 16931/);

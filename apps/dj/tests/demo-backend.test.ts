@@ -500,3 +500,31 @@ describe('demo outreach', () => {
     expect((await call(b, 'GET', '/api/v1/outreach/availability/matches?slot_id=00000000-0000-4000-8000-000000000999')).status).toBe(404)
   })
 })
+
+describe('demo releases', () => {
+  it('seeds releases ordered by date, with deadlines per release', async () => {
+    const b = backend()
+    const list = await call(b, 'GET', '/api/v1/releases')
+    expect(list.status).toBe(200)
+    const titles = (list.body.data as { title: string }[]).map((r) => r.title)
+    expect(titles).toEqual(['Late Bloom', 'Copper Lines', 'Night Shift EP'])
+    const night = (list.body.data as { id: string; title: string }[]).find((r) => r.title === 'Night Shift EP')!
+    const deadlines = await call(b, 'GET', `/api/v1/releases/${night.id}/deadlines`)
+    expect((deadlines.body.data as { name: string }[]).map((d) => d.name)).toEqual(['Masters to the label', 'Final artwork', 'Promo mailout'])
+    expect((await call(b, 'GET', '/api/v1/releases/00000000-0000-4000-8000-000000000999/deadlines')).status).toBe(404)
+  })
+
+  it('creates a release with the Go API defaults and validation, and persists it', async () => {
+    const storage = new MemoryStorage()
+    const b = backend(storage)
+    const created = await call(b, 'POST', '/api/v1/releases', { title: '  Demo Tape ', release_date: '2026-12-01' })
+    expect(created.status).toBe(201)
+    expect(created.body.data).toMatchObject({ title: 'Demo Tape', format: 'digital', status: 'demo_sent', release_date: '2026-12-01T00:00:00Z' })
+    expect((await call(b, 'GET', `/api/v1/releases/${created.body.data.id}`)).status).toBe(200)
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).releases.releases).toHaveLength(4)
+
+    expect((await call(b, 'POST', '/api/v1/releases', { title: 'X', release_date: '01/12/2026' })).body.error).toBe('release_date must be YYYY-MM-DD')
+    expect((await call(b, 'POST', '/api/v1/releases', { title: ' ', release_date: '2026-12-01' })).status).toBe(422)
+    expect((await call(b, 'POST', '/api/v1/releases', { title: 'X', release_date: '2026-12-01', format: 'cassette' })).status).toBe(422)
+  })
+})

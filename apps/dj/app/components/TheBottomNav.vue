@@ -8,6 +8,7 @@ import {
   Banknote,
   ClipboardList,
   Megaphone,
+  Disc,
 } from 'lucide-vue-next'
 import type { KhNavItem } from '#kui/types/shell'
 
@@ -21,6 +22,7 @@ const primaryNav: KhNavItem[] = [
 
 // The sections the bar has no room for.
 const moreNav: KhNavItem[] = [
+  { label: 'RELEASES', icon: Disc,          to: '/releases' },
   { label: 'OUTREACH', icon: Megaphone,     to: '/outreach' },
   { label: 'RIDER',    icon: ClipboardList, to: '/rider' },
   { label: 'FINANCE',  icon: Banknote,      to: '/finance' },

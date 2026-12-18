@@ -58,6 +58,7 @@ const PAGES = [
   { path: 'gigs', text: 'Zeta Garden' },
   { path: 'rider', text: 'Festival heavy' },
   { path: 'finance', text: 'INVOICES' },
+  { path: 'releases', text: 'Night Shift EP' },
 ]
 
 test('demo build works offline in the browser', async (t) => {

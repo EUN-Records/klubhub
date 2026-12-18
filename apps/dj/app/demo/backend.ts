@@ -7,6 +7,7 @@ import { registerEpk } from './handlers/epk'
 import { financeLookup, registerFinance } from './handlers/finance'
 import { registerGigs } from './handlers/gigs'
 import { registerOutreach } from './handlers/outreach'
+import { registerReleases } from './handlers/releases'
 import { registerRider } from './handlers/rider'
 import { registerSettings } from './handlers/settings'
 import { postImage, registerSocial } from './handlers/social'
@@ -37,6 +38,7 @@ export function buildRouter(): DemoRouter {
   registerGigs(r)
   registerFinance(r)
   registerOutreach(r)
+  registerReleases(r)
   registerRider(r)
   return r
 }

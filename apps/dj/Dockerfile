@@ -35,7 +35,7 @@ COPY api/go.mod api/go.sum ./
 RUN go mod download
 COPY api/ ./
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags='-s -w -X main.productName=KlubHub-DJ -X main.version=1.3.0' -o /out/api ./cmd/api
+    go build -trimpath -ldflags='-s -w -X main.productName=KlubHub-DJ -X main.version=1.3.1' -o /out/api ./cmd/api
 
 # Retain Node, Chromium, its Debian shared libraries and fonts at runtime.
 # Browser installation is mandatory: never silently ship disabled rendering.
@@ -47,11 +47,11 @@ ENV NODE_ENV=production \
     BIND_ADDRESS=0.0.0.0 \
     PORT=8080
 COPY --from=frontend-builder /opt/playwright-core /tmp/playwright-core
-# perl-base ships in the node base image with fixable CVEs (e.g.
-# CVE-2026-13221); upgrade it from bookworm-security so the Trivy gate
-# (fixable HIGH/CRITICAL) passes.
+# perl-base, libpam-modules and libzstd1 ship in the node base image with
+# fixable CVEs (e.g. CVE-2026-13221, CVE-2025-6020, CVE-2026-124851); upgrade
+# them from bookworm-security so the Trivy gate (fixable HIGH/CRITICAL) passes.
 RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates fonts-noto fonts-noto-cjk \
-    && apt-get install -y --no-install-recommends --only-upgrade perl-base \
+    && apt-get install -y --no-install-recommends --only-upgrade perl-base libpam-modules libzstd1 \
     && node /tmp/playwright-core/cli.js install --with-deps chromium \
     && chmod -R a+rX /opt/ms-playwright \
     && rm -rf /tmp/playwright-core /var/lib/apt/lists/*

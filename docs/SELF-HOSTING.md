@@ -2,7 +2,7 @@
 
 This is the canonical setup guide for frontend mocks, a local development backend, and an image-only production deployment. Run commands from the repository root. Keep the scripts, Compose files, and image version from a compatible release together; downloading only a Compose file is not enough.
 
-> **Release status:** `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.3.0`, published for `linux/amd64` and `linux/arm64` when the tag was pushed (see [container images](./container-images.md) and the [v1.3.0 release notes](./release-notes/v1.3.0.md)). Do not fall back to `1.0.1`: it predates invoicing, e-invoices and rider templates. `bash scripts/setup.sh prod` does not set `IMAGE_TAG` itself.
+> **Release status:** `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.3.1`, published for `linux/amd64` and `linux/arm64` when the tag was pushed (see [container images](./container-images.md) and the [v1.3.1 release notes](./release-notes/v1.3.1.md)). Do not fall back to `1.0.1`: it predates invoicing, e-invoices and rider templates. `bash scripts/setup.sh prod` does not set `IMAGE_TAG` itself.
 
 ## One-line install
 
@@ -57,12 +57,12 @@ Every option can also be given as `KLUBHUB_<OPTION>` in the environment. Setting
 ~/klubhub/klubhub backup-info       # what to back up
 ```
 
-KlubHub DJ tags up to `v1.2.0` are arm64-only; later tags also ship `linux/amd64` (see System requirements). On x86 the installer still runs the DJ image through arm64 emulation, or suggests Promoter only. The rest of this guide explains each step for manual setups and operations.
+KlubHub DJ tags up to `v1.2.0` are arm64-only; `v1.3.1` and later also ship `linux/amd64` (see System requirements). On x86 the installer still runs the DJ image through arm64 emulation, or suggests Promoter only. The rest of this guide explains each step for manual setups and operations.
 
 ## System requirements
 
 - Use Docker Engine 24+ with Compose v2 and a running daemon. On Apple Silicon, Docker Desktop or OrbStack provides the Linux VM.
-- Production app images target `linux/amd64` and `linux/arm64` from the first release after `v1.2.0`; earlier tags are `linux/arm64` only. On x86 set `APP_PLATFORM=linux/amd64` with such a tag.
+- Production app images target `linux/amd64` and `linux/arm64` from `v1.3.1`; earlier published tags are `linux/arm64` only. On x86 set `APP_PLATFORM=linux/amd64` with such a tag.
 - Local frontend development needs Node and pnpm matching the repository toolchain; run `pnpm install` first.
 - Setup uses Bash, Python 3, and Docker Compose. Reserve space for PostgreSQL, Garage objects, browser dependencies, and backups.
 
@@ -160,7 +160,7 @@ Use `docker-compose.prod.yml` **alone**, not merged with the development files. 
 |---|---|---|
 | `db` | `postgres:16-alpine` | PostgreSQL; no published host port. |
 | `storage` | `dxflrs/garage:v2.2.0` | Garage S3; loopback host port 39000 by default. |
-| `app` | `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:-v1.3.0}` | One supervised Go + Nuxt/Node + Playwright app container. |
+| `app` | `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}` | One supervised Go + Nuxt/Node + Playwright app container. |
 
 To run a build newer than the default release, export `IMAGE_TAG` to its `sha-<commit>` tag from [container images](./container-images.md) before setup.
 
