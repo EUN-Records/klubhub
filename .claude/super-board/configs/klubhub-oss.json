@@ -124,6 +124,7 @@
     ]
   },
   "verify_commands": [
+    "pnpm install --frozen-lockfile --prefer-offline",
     "export NUXT_PUBLIC_API_BASE=http://api:8080 && pnpm --filter @dev/dj exec nuxt prepare && pnpm --filter @dev/promoter exec nuxt prepare",
     "pnpm nx run-many -t lint -p @dev/dj @dev/dj-e2e @dev/promoter @dev/promoter-e2e",
     "pnpm nx typecheck @dev/dj",
