@@ -237,6 +237,28 @@ func TestWebhook_BounceFindsReplayedSendWithoutProviderID(t *testing.T) {
 	}
 }
 
+// With two id-less sends to the same recipient the event cannot be pinned to
+// one of them, so neither is changed (the address is still suppressed).
+func TestWebhook_AmbiguousReplayedSendsStayUnmatched(t *testing.T) {
+	f := newWebhookFixture(t)
+	f.addContact(t, "nadia@example.com")
+	now := time.Now()
+	first := f.addSend(t, "nadia@example.com", "", now.Add(-2*time.Hour))
+	second := f.addSend(t, "nadia@example.com", "", now.Add(-time.Hour))
+
+	if code := f.post(f.org, "ok", "bounce nadia@example.com em_x"); code != http.StatusNoContent {
+		t.Fatalf("status %d", code)
+	}
+	for _, id := range []uuid.UUID{first, second} {
+		if st, pid := f.send(t, id); st != "sent" || pid != "" {
+			t.Fatalf("ambiguous send changed to %s/%q", st, pid)
+		}
+	}
+	if !f.suppressed(t, "nadia@example.com") {
+		t.Fatal("address not suppressed")
+	}
+}
+
 // An earlier unsubscribe must not be rewritten by a later bounce, and an
 // address with no contact row is still suppressed (fail closed).
 func TestWebhook_LaterEventKeepsFirstStatusAndUnknownAddressSuppressed(t *testing.T) {
