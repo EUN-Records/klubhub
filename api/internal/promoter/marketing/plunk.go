@@ -119,7 +119,8 @@ func (p *Plunk) SendMarketing(ctx context.Context, msg *Message) (string, error)
 	}
 	if resp.StatusCode == http.StatusConflict {
 		// A retry of a send Plunk already accepted; the id was lost with the
-		// first response, so the row is marked sent without one.
+		// first response, so the row is marked sent without one; the webhook
+		// service matches its later events by recipient (webhook.go).
 		var dup struct {
 			Error struct {
 				Code    string `json:"code"`
