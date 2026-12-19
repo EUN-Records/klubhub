@@ -84,6 +84,10 @@
   // `main` appears to be production.
   "base_branch": "main",
 
+  // How the merge gate merges: "squash" (default), "merge" or "rebase". Must be
+  // a method the base branch's ruleset allows, or GitHub refuses the merge.
+  "merge_method": "squash",
+
   // IANA time zone for the times super-board writes (the PR body's Iteration
   // history, via `super-board-pr-body.sh --time`). GitHub markdown cannot run
   // JavaScript, so a time is fixed when a lane writes it — in this zone.

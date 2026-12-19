@@ -47,11 +47,11 @@ ENV NODE_ENV=production \
     BIND_ADDRESS=0.0.0.0 \
     PORT=8080
 COPY --from=frontend-builder /opt/playwright-core /tmp/playwright-core
-# perl-base, libpam-modules and libzstd1 ship in the node base image with
-# fixable CVEs (e.g. CVE-2026-13221, CVE-2025-6020, CVE-2026-124851); upgrade
-# them from bookworm-security so the Trivy gate (fixable HIGH/CRITICAL) passes.
-RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates fonts-noto fonts-noto-cjk \
-    && apt-get install -y --no-install-recommends --only-upgrade perl-base libpam-modules libzstd1 \
+# The node base image lags bookworm-security; upgrade every installed package
+# so fixable CVEs (util-linux, glibc, zlib, ...) do not fail the Trivy gate
+# (fixable HIGH/CRITICAL). A named list went stale with each new advisory.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends tini ca-certificates fonts-noto fonts-noto-cjk \
     && node /tmp/playwright-core/cli.js install --with-deps chromium \
     && chmod -R a+rX /opt/ms-playwright \
     && rm -rf /tmp/playwright-core /var/lib/apt/lists/*
