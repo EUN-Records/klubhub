@@ -109,9 +109,23 @@ func (s *WebhookService) Apply(ctx context.Context, tenant uuid.UUID, evs []Webh
 				}
 			}
 			if ev.Type != EventUnsubscribe && ev.ProviderMessageID != "" {
-				if _, err := tx.Exec(ctx, `UPDATE marketing_sends SET status = $3, updated_at = now()
-					WHERE tenant_id = $1 AND provider_message_id = $2`, tenant, ev.ProviderMessageID, status); err != nil {
+				tag, err := tx.Exec(ctx, `UPDATE marketing_sends SET status = $3, updated_at = now()
+					WHERE tenant_id = $1 AND provider_message_id = $2`, tenant, ev.ProviderMessageID, status)
+				if err != nil {
 					return err
+				}
+				// A send confirmed by a provider replay (Plunk 409) was stored without
+				// its id: when it is the recipient's only such row, claim it and keep
+				// the id. Two or more cannot be told apart, so none is changed.
+				// shortcut: ambiguous replays stay unmatched; drop the fallback if
+				// Plunk's 409 body starts carrying the original email id.
+				if tag.RowsAffected() == 0 {
+					if _, err := tx.Exec(ctx, `UPDATE marketing_sends SET status = $4, provider_message_id = $3, updated_at = now()
+						WHERE id = (SELECT (array_agg(id))[1] FROM marketing_sends
+							WHERE tenant_id = $1 AND to_email_bidx = $2 AND provider_message_id = '' AND status = 'sent'
+							HAVING count(*) = 1)`, tenant, bidx, ev.ProviderMessageID, status); err != nil {
+						return err
+					}
 				}
 			}
 		}

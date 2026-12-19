@@ -176,6 +176,89 @@ func TestWebhook_EventTypesMapToContactStatus(t *testing.T) {
 	}
 }
 
+// addSend stores a sent row for email with the given provider id ("" is a
+// send confirmed by a Plunk 409 replay) and returns its id.
+func (f whFixture) addSend(t *testing.T, email, providerID string, sentAt time.Time) uuid.UUID {
+	t.Helper()
+	id := uuid.Must(uuid.NewV7())
+	if err := tenantdb.WithTenant(f.ctx, testDB.App, f.org, func(tx pgx.Tx) error {
+		dek, err := f.keys.Current(f.ctx, tx, f.org)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(f.ctx, `INSERT INTO marketing_sends (id, tenant_id, to_email_enc, to_email_bidx, subject_enc, body_enc, status, provider_message_id, sent_at)
+			VALUES ($1, $2, '\x00', $3, '\x00', '\x00', 'sent', $4, $5)`, id, f.org, marketing.EmailIndex(dek, email), providerID, sentAt)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (f whFixture) send(t *testing.T, id uuid.UUID) (status, providerID string) {
+	t.Helper()
+	if err := tenantdb.WithTenant(f.ctx, testDB.App, f.org, func(tx pgx.Tx) error {
+		return tx.QueryRow(f.ctx, `SELECT status, provider_message_id FROM marketing_sends WHERE id = $1`, id).Scan(&status, &providerID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return status, providerID
+}
+
+// A send confirmed by a Plunk 409 replay has no provider id. Its bounce must
+// still mark that send, and record the id so later events match it directly.
+func TestWebhook_BounceFindsReplayedSendWithoutProviderID(t *testing.T) {
+	f := newWebhookFixture(t)
+	f.addContact(t, "nadia@example.com")
+	now := time.Now()
+	older := f.addSend(t, "nadia@example.com", "em_old", now.Add(-2*time.Hour))
+	replayed := f.addSend(t, "nadia@example.com", "", now.Add(-time.Hour))
+	other := f.addSend(t, "omar@example.com", "", now.Add(-time.Hour))
+
+	if code := f.post(f.org, "ok", "bounce nadia@example.com em_new"); code != http.StatusNoContent {
+		t.Fatalf("status %d", code)
+	}
+	if st, pid := f.send(t, replayed); st != "bounced" || pid != "em_new" {
+		t.Fatalf("replayed send = %s/%q, want bounced/em_new", st, pid)
+	}
+	if st, _ := f.send(t, older); st != "sent" {
+		t.Fatalf("send with its own id changed to %s", st)
+	}
+	if st, pid := f.send(t, other); st != "sent" || pid != "" {
+		t.Fatalf("another recipient's send changed to %s/%q", st, pid)
+	}
+	// A matched id never falls back: em_old touches only its own row.
+	f.post(f.org, "ok", "complaint nadia@example.com em_old")
+	if st, _ := f.send(t, older); st != "complained" {
+		t.Fatalf("matched send = %s, want complained", st)
+	}
+	if st, _ := f.send(t, replayed); st != "bounced" {
+		t.Fatalf("matched event also changed the replayed send to %s", st)
+	}
+}
+
+// With two id-less sends to the same recipient the event cannot be pinned to
+// one of them, so neither is changed (the address is still suppressed).
+func TestWebhook_AmbiguousReplayedSendsStayUnmatched(t *testing.T) {
+	f := newWebhookFixture(t)
+	f.addContact(t, "nadia@example.com")
+	now := time.Now()
+	first := f.addSend(t, "nadia@example.com", "", now.Add(-2*time.Hour))
+	second := f.addSend(t, "nadia@example.com", "", now.Add(-time.Hour))
+
+	if code := f.post(f.org, "ok", "bounce nadia@example.com em_x"); code != http.StatusNoContent {
+		t.Fatalf("status %d", code)
+	}
+	for _, id := range []uuid.UUID{first, second} {
+		if st, pid := f.send(t, id); st != "sent" || pid != "" {
+			t.Fatalf("ambiguous send changed to %s/%q", st, pid)
+		}
+	}
+	if !f.suppressed(t, "nadia@example.com") {
+		t.Fatal("address not suppressed")
+	}
+}
+
 // An earlier unsubscribe must not be rewritten by a later bounce, and an
 // address with no contact row is still suppressed (fail closed).
 func TestWebhook_LaterEventKeepsFirstStatusAndUnknownAddressSuppressed(t *testing.T) {
