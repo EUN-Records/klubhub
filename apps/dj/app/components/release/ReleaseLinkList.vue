@@ -10,10 +10,11 @@ import {
 const props = defineProps<{
   links: PlatformLink[]
   busy?: boolean
+  // A prop, not an emit, so the editor can await the save and keep the draft if it fails.
+  onSave?: (platform: ReleasePlatform, url: string) => Promise<boolean>
 }>()
 
 const emit = defineEmits<{
-  save: [platform: ReleasePlatform, url: string]
   remove: [platform: ReleasePlatform]
 }>()
 
@@ -24,10 +25,11 @@ const url = ref('')
 
 const current = computed(() => props.links.find((l) => l.platform === platform.value))
 
-function save(): void {
-  if (!url.value.trim()) return
-  emit('save', platform.value, url.value.trim())
-  url.value = ''
+async function save(): Promise<void> {
+  const sent = url.value.trim()
+  if (!sent) return
+  // Clear only on success, and only if nothing was typed while the request was pending.
+  if (await props.onSave?.(platform.value, sent) && url.value.trim() === sent) url.value = ''
 }
 </script>
 

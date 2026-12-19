@@ -3,13 +3,14 @@ import { ref } from 'vue'
 import { Plus, Trash2, Save } from 'lucide-vue-next'
 import type { ChecklistItem } from '~/types/release'
 
-defineProps<{
+const props = defineProps<{
   items: ChecklistItem[]
   busy?: boolean
+  // A prop, not an emit, so the editor can await the save and keep the draft if it fails.
+  onAdd?: (label: string) => Promise<boolean>
 }>()
 
 const emit = defineEmits<{
-  add: [label: string]
   toggle: [id: string, done: boolean]
   remove: [id: string]
   saveAsDefault: []
@@ -17,10 +18,11 @@ const emit = defineEmits<{
 
 const label = ref('')
 
-function add(): void {
-  if (!label.value.trim()) return
-  emit('add', label.value.trim())
-  label.value = ''
+async function add(): Promise<void> {
+  const sent = label.value.trim()
+  if (!sent) return
+  // Clear only on success, and only if nothing was typed while the request was pending.
+  if (await props.onAdd?.(sent) && label.value.trim() === sent) label.value = ''
 }
 </script>
 
@@ -52,6 +54,7 @@ function add(): void {
           class="flex items-center gap-2 font-terminal text-[10px] uppercase tracking-terminal"
           :class="item.done ? 'text-tertiary line-through' : 'text-foreground'"
           :disabled="busy"
+          :aria-pressed="item.done"
           @click="emit('toggle', item.id, !item.done)"
         >
           <span

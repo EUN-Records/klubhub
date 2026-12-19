@@ -3,13 +3,14 @@ import { computed, ref } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import type { Deadline } from '~/types/release'
 
-defineProps<{
+const props = defineProps<{
   deadlines: Deadline[]
   busy?: boolean
+  // A prop, not an emit, so the editor can await the save and keep the draft if it fails.
+  onAdd?: (name: string, dueDate: string) => Promise<boolean>
 }>()
 
 const emit = defineEmits<{
-  add: [name: string, dueDate: string]
   complete: [id: string]
   remove: [id: string]
 }>()
@@ -19,11 +20,15 @@ const dueDate = ref('')
 
 const open = computed(() => name.value.trim().length > 0 && dueDate.value.length > 0)
 
-function submit(): void {
+async function submit(): Promise<void> {
   if (!open.value) return
-  emit('add', name.value.trim(), dueDate.value)
-  name.value = ''
-  dueDate.value = ''
+  const sent = { name: name.value.trim(), dueDate: dueDate.value }
+  // Clear only on success, and only if nothing was typed while the request was pending.
+  if (!(await props.onAdd?.(sent.name, sent.dueDate))) return
+  if (name.value.trim() === sent.name && dueDate.value === sent.dueDate) {
+    name.value = ''
+    dueDate.value = ''
+  }
 }
 </script>
 
@@ -47,7 +52,8 @@ function submit(): void {
           type="button"
           class="flex items-center gap-2 font-terminal text-[10px] uppercase tracking-terminal"
           :class="deadline.completed ? 'text-tertiary line-through' : 'text-foreground'"
-          :disabled="busy"
+          :disabled="busy || deadline.completed"
+          :aria-pressed="deadline.completed"
           @click="emit('complete', deadline.id)"
         >
           <span
