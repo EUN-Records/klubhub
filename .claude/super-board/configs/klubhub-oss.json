@@ -151,5 +151,6 @@
     "channel": "session",
     "chat_id": null,
     "bot_identity": "lithqube"
-  }
+  },
+  "merge_method": "merge"
 }
