@@ -150,4 +150,40 @@ describe('useReleaseStore', () => {
     expect(await store.saveChecklistAsTemplate('r-1')).toBe(true);
     expect(mockFetch).toHaveBeenCalledWith('/api/v1/releases/r-1/checklist/save-as-default', { method: 'POST' });
   });
+
+  it('drops a late answer for a release the page has left', async () => {
+    let answerA!: (v: unknown) => void
+    mockFetch.mockImplementation((url: string) => {
+      if (url === '/api/v1/releases/r-a') return new Promise((r) => { answerA = r })
+      if (url === '/api/v1/releases/r-b') return Promise.resolve({ data: { ...mockRelease, id: 'r-b', title: 'B' } })
+      return Promise.resolve({ data: [] })
+    })
+    const store = setup()
+    const loadA = store.fetchRelease('r-a')
+    await store.fetchRelease('r-b')
+    answerA({ data: { ...mockRelease, id: 'r-a', title: 'A' } })
+    expect(await loadA).toBeNull()
+    expect(store.current?.title).toBe('B')
+  });
+
+  it('drops an older refresh that answers after a newer one', async () => {
+    const item = (id: string): ChecklistItem => ({ id, release_id: 'r-1', position: 0, label: id, done: false })
+    let answerOld!: (v: unknown) => void
+    mockFetch
+      .mockImplementationOnce(() => new Promise((r) => { answerOld = r }))
+      .mockImplementationOnce(() => Promise.resolve({ data: [item('kept')] }))
+    const store = setup()
+    const older = store.fetchChecklist('r-1')
+    await store.fetchChecklist('r-1')
+    answerOld({ data: [item('kept'), item('deleted')] })
+    await older
+    expect(store.checklist.map((c) => c.id)).toEqual(['kept'])
+  });
+
+  it('reports a failed list load instead of an empty list', async () => {
+    mockFetch.mockRejectedValue(new Error('down'));
+    const store = setup();
+    expect(await store.fetchDeadlines('r-1')).toBeNull();
+    expect(store.error).toBe('Failed to load deadlines');
+  });
 });

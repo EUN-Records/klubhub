@@ -39,6 +39,14 @@ export const useReleaseStore = defineStore('releases', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
 
+  // The detail page shows one release at a time. A response is applied only if it is for that
+  // release and no newer request for the same data started since, so late answers are dropped.
+  let activeId: string | null = null
+  const latest = { release: 0, deadlines: 0, links: 0, checklist: 0 }
+  function stale(key: keyof typeof latest, n: number, id: string): boolean {
+    return n !== latest[key] || (activeId !== null && id !== activeId)
+  }
+
   async function fetchReleases(): Promise<Release[]> {
     loading.value = true
     error.value = null
@@ -56,13 +64,17 @@ export const useReleaseStore = defineStore('releases', () => {
   }
 
   async function fetchRelease(id: string): Promise<Release | null> {
+    activeId = id
+    const n = ++latest.release
     loading.value = true
     error.value = null
     try {
       const data = await $fetch(`/api/v1/releases/${id}`)
+      if (stale('release', n, id)) return null
       current.value = unwrap<Release>(data)
       return current.value
     } catch (e) {
+      if (stale('release', n, id)) return null
       error.value = 'Failed to load the release'
       console.error('fetchRelease failed:', e)
       return null
@@ -91,7 +103,7 @@ export const useReleaseStore = defineStore('releases', () => {
       const data = await $fetch(`/api/v1/releases/${id}`, { method: 'PUT', body: input })
       const updated = unwrap<Release>(data)
       if (updated) {
-        current.value = updated
+        if (activeId === null || id === activeId) current.value = updated
         await fetchReleases()
       }
       return updated
@@ -125,7 +137,7 @@ export const useReleaseStore = defineStore('releases', () => {
       })
       const updated = unwrap<Release>(data)
       if (updated) {
-        current.value = updated
+        if (activeId === null || id === activeId) current.value = updated
         await fetchReleases()
       }
       return updated
@@ -157,15 +169,19 @@ export const useReleaseStore = defineStore('releases', () => {
     return entries.flat()
   }
 
-  async function fetchDeadlines(id: string): Promise<Deadline[]> {
+  // Returns null when the request fails, so a failed load is not mistaken for an empty list.
+  async function fetchDeadlines(id: string): Promise<Deadline[] | null> {
+    const n = ++latest.deadlines
     try {
       const data = await $fetch(`/api/v1/releases/${id}/deadlines`)
+      if (stale('deadlines', n, id)) return deadlines.value
       deadlines.value = unwrapList<Deadline>(data)
       return deadlines.value
     } catch (e) {
       console.error('fetchDeadlines failed:', e)
-      deadlines.value = []
-      return []
+      if (stale('deadlines', n, id)) return deadlines.value
+      error.value = 'Failed to load deadlines'
+      return null
     }
   }
 
@@ -215,15 +231,19 @@ export const useReleaseStore = defineStore('releases', () => {
     }
   }
 
-  async function fetchLinks(id: string): Promise<PlatformLink[]> {
+  // Returns null when the request fails, so a failed load is not mistaken for an empty list.
+  async function fetchLinks(id: string): Promise<PlatformLink[] | null> {
+    const n = ++latest.links
     try {
       const data = await $fetch(`/api/v1/releases/${id}/links`)
+      if (stale('links', n, id)) return links.value
       links.value = unwrapList<PlatformLink>(data)
       return links.value
     } catch (e) {
       console.error('fetchLinks failed:', e)
-      links.value = []
-      return []
+      if (stale('links', n, id)) return links.value
+      error.value = 'Failed to load links'
+      return null
     }
   }
 
@@ -257,15 +277,19 @@ export const useReleaseStore = defineStore('releases', () => {
     }
   }
 
-  async function fetchChecklist(id: string): Promise<ChecklistItem[]> {
+  // Returns null when the request fails, so a failed load is not mistaken for an empty list.
+  async function fetchChecklist(id: string): Promise<ChecklistItem[] | null> {
+    const n = ++latest.checklist
     try {
       const data = await $fetch(`/api/v1/releases/${id}/checklist`)
+      if (stale('checklist', n, id)) return checklist.value
       checklist.value = unwrapList<ChecklistItem>(data)
       return checklist.value
     } catch (e) {
       console.error('fetchChecklist failed:', e)
-      checklist.value = []
-      return []
+      if (stale('checklist', n, id)) return checklist.value
+      error.value = 'Failed to load the checklist'
+      return null
     }
   }
 

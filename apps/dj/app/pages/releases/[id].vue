@@ -5,7 +5,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useReleaseStore } from '~/stores/releases'
-import { RELEASE_STATUS_LABELS, type ReleaseStatus } from '~/types/release'
+import { RELEASE_STATUS_LABELS, type ReleasePlatform, type ReleaseStatus } from '~/types/release'
 import ReleaseStatusStepper from '~/components/release/ReleaseStatusStepper.vue'
 import ReleaseDeadlineList from '~/components/release/ReleaseDeadlineList.vue'
 import ReleaseLinkList from '~/components/release/ReleaseLinkList.vue'
@@ -13,65 +13,53 @@ import ReleaseChecklist from '~/components/release/ReleaseChecklist.vue'
 
 const route = useRoute()
 const store = useReleaseStore()
-const { current, deadlines, links, checklist, loading, error } = storeToRefs(store)
+const { current, deadlines, links, checklist, error } = storeToRefs(store)
 
 const busy = ref(false)
+// The page's own load state: the store's `loading` also flips on list refreshes after a status
+// change, and keying the editors on it would unmount them and drop their drafts.
+const state = ref<'loading' | 'ready' | 'failed'>('loading')
 const id = computed(() => String(route.params.id ?? ''))
 
 async function load(): Promise<void> {
+  state.value = 'loading'
   busy.value = true
-  await store.fetchRelease(id.value)
-  await Promise.all([
-    store.fetchDeadlines(id.value),
-    store.fetchLinks(id.value),
-    store.fetchChecklist(id.value),
-  ])
+  const release = await store.fetchRelease(id.value)
+  const lists = release
+    ? await Promise.all([
+      store.fetchDeadlines(id.value),
+      store.fetchLinks(id.value),
+      store.fetchChecklist(id.value),
+    ])
+    : []
+  state.value = release && lists.every((l) => l !== null) ? 'ready' : 'failed'
   busy.value = false
 }
 
 onMounted(load)
 
-async function move(status: ReleaseStatus): Promise<void> {
+// Holds `busy` through a change and its refresh, so the controls stay disabled until the
+// list on screen is the one that change produced.
+async function run(change: () => Promise<unknown>): Promise<boolean> {
   busy.value = true
-  await store.transitionRelease(id.value, status)
-  busy.value = false
+  try {
+    const result = await change()
+    return result !== null && result !== false
+  } finally {
+    busy.value = false
+  }
 }
 
-async function addDeadline(name: string, dueDate: string): Promise<void> {
-  await store.addDeadline(id.value, name, dueDate)
-}
-
-async function completeDeadline(deadlineId: string): Promise<void> {
-  await store.completeDeadline(id.value, deadlineId)
-}
-
-async function removeDeadline(deadlineId: string): Promise<void> {
-  await store.removeDeadline(id.value, deadlineId)
-}
-
-async function saveLink(platform: string, url: string): Promise<void> {
-  await store.setLink(id.value, platform as never, url)
-}
-
-async function removeLink(platform: string): Promise<void> {
-  await store.removeLink(id.value, platform as never)
-}
-
-async function addStep(label: string): Promise<void> {
-  await store.addChecklistItem(id.value, label)
-}
-
-async function toggleStep(itemId: string, done: boolean): Promise<void> {
-  await store.toggleChecklistItem(id.value, itemId, done)
-}
-
-async function removeStep(itemId: string): Promise<void> {
-  await store.removeChecklistItem(id.value, itemId)
-}
-
-async function saveAsDefault(): Promise<void> {
-  await store.saveChecklistAsTemplate(id.value)
-}
+const move = (status: ReleaseStatus) => run(() => store.transitionRelease(id.value, status))
+const addDeadline = (name: string, dueDate: string) => run(() => store.addDeadline(id.value, name, dueDate))
+const completeDeadline = (deadlineId: string) => run(() => store.completeDeadline(id.value, deadlineId))
+const removeDeadline = (deadlineId: string) => run(() => store.removeDeadline(id.value, deadlineId))
+const saveLink = (platform: ReleasePlatform, url: string) => run(() => store.setLink(id.value, platform, url))
+const removeLink = (platform: ReleasePlatform) => run(() => store.removeLink(id.value, platform))
+const addStep = (label: string) => run(() => store.addChecklistItem(id.value, label))
+const toggleStep = (itemId: string, done: boolean) => run(() => store.toggleChecklistItem(id.value, itemId, done))
+const removeStep = (itemId: string) => run(() => store.removeChecklistItem(id.value, itemId))
+const saveAsDefault = () => run(() => store.saveChecklistAsTemplate(id.value))
 </script>
 
 <template>
@@ -90,8 +78,19 @@ async function saveAsDefault(): Promise<void> {
       {{ error }}
     </p>
 
-    <section v-if="loading" class="px-4 py-6 font-terminal text-[10px] uppercase tracking-terminal text-tertiary">
+    <section v-if="state === 'loading'" class="px-4 py-6 font-terminal text-[10px] uppercase tracking-terminal text-tertiary">
       Loading release…
+    </section>
+
+    <section v-else-if="state === 'failed'" class="px-4 py-6">
+      <button
+        type="button"
+        class="px-2 py-1 border border-primary text-primary font-terminal text-[9px] uppercase tracking-terminal"
+        data-testid="release-retry"
+        @click="load"
+      >
+        Retry
+      </button>
     </section>
 
     <section v-else-if="current" class="px-4 py-4 space-y-4">
