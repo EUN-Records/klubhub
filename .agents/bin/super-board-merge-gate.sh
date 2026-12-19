@@ -149,9 +149,12 @@ REPO=$(echo "$CONFIG_JSON" | jq -r '.repo.remote // ""' | sed -E 's#^https?://gi
 REPO_PATH=$(echo "$CONFIG_JSON" | jq -r '.repo.path // "."')
 export SB_REPO_PATH="$REPO_PATH"
 # Must be a method the base branch's ruleset allows, or GitHub refuses the merge.
-METHOD=$(echo "$CONFIG_JSON" | jq -r '.merge_method // "squash"')
+# `if == null`, not `//`: jq's `//` would also turn an explicit false into squash.
+METHOD=$(echo "$CONFIG_JSON" | jq -r 'if .merge_method == null then "squash" else .merge_method end')
 case "$METHOD" in
-  squash|merge|rebase) ;;
+  squash|merge) ;;
+  # A rebase merge writes no commit of its own, so there is no message to set.
+  rebase) SUBJECT=""; MSG_FILE="" ;;
   *) echo "config: merge_method must be squash, merge or rebase (got: $METHOD)" >&2; exit 9 ;;
 esac
 # Read with a while-loop rather than `mapfile`: macOS ships bash 3.2 and every
