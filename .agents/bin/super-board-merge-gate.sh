@@ -57,7 +57,7 @@
 # evidence gathered for a different commit. Without the flag the gate pins the
 # head it reads on entry and warns.
 #
-# `--subject` / `--body-file` set the squash commit message (writing-standard.md
+# `--subject` / `--body-file` set the merge commit message (writing-standard.md
 # § 1): subject = the PR title (`🐛 [fix] receipts: …`), body = the commit bullets
 # plus `Closes #N`. Without them GitHub writes its own message.
 #
@@ -82,7 +82,7 @@
 #      card → Blocked with the 🙋 template: the human reviews and merges it, or
 #      comments "done" after its pinned request to approve — the next wave re-runs
 #      the gate, which then skips the policy check and merges.
-#   9  verification-readiness: repair config.verify_commands and restart; preserve
+#   9  verification-readiness: repair config.verify_commands (or merge_method) and restart; preserve
 #      card/worktree/approval state. Never bounce to Build or retry a rebase.
 #   79 required GitHub evidence unavailable: local run halt; preserve card and
 #      approval state, stop dispatch, and explicitly restart after diagnosis.
@@ -148,6 +148,15 @@ BASE=$(echo "$CONFIG_JSON" | jq -r '.base_branch // "main"')
 REPO=$(echo "$CONFIG_JSON" | jq -r '.repo.remote // ""' | sed -E 's#^https?://github\.com/##; s#\.git$##')
 REPO_PATH=$(echo "$CONFIG_JSON" | jq -r '.repo.path // "."')
 export SB_REPO_PATH="$REPO_PATH"
+# Must be a method the base branch's ruleset allows, or GitHub refuses the merge.
+# `if == null`, not `//`: jq's `//` would also turn an explicit false into squash.
+METHOD=$(echo "$CONFIG_JSON" | jq -r 'if .merge_method == null then "squash" else .merge_method end')
+case "$METHOD" in
+  squash|merge) ;;
+  # A rebase merge writes no commit of its own, so there is no message to set.
+  rebase) SUBJECT=""; MSG_FILE="" ;;
+  *) echo "config: merge_method must be squash, merge or rebase (got: $METHOD)" >&2; exit 9 ;;
+esac
 # Read with a while-loop rather than `mapfile`: macOS ships bash 3.2 and every
 # other script in this repo runs there, so this one does too.
 VERIFY=()
@@ -339,14 +348,14 @@ fi
 
 # ---- the merge -------------------------------------------------------------
 if [ "$DRY" -eq 1 ]; then
-  say "dry run: would squash-merge PR #${PR}"
+  say "dry run: would ${METHOD}-merge PR #${PR}"
   exit 0
 fi
 
 # --match-head-commit makes GitHub refuse if anything was pushed after HEAD_SHA,
 # including during the verification run above.
 python3 "$GITHUB_READ" --check
-if gh pr merge "$PR" ${REPO:+--repo "$REPO"} --squash --delete-branch \
+if gh pr merge "$PR" ${REPO:+--repo "$REPO"} "--${METHOD}" --delete-branch \
      ${SUBJECT:+--subject "$SUBJECT"} ${MSG_FILE:+--body-file "$MSG_FILE"} \
      --match-head-commit "$HEAD_SHA" 2>&1 | tail -3 >&2; then
   say "merged ${HEAD_SHA}"
