@@ -24,9 +24,9 @@ mkdir -p "$KH_DIR" "$KH_SECRETS" "$KH_LOGS"
 
 # 1. Pull the production compose from the v1.0.0 tag.
 log "Pulling docker-compose.prod.yml and .env.example from v$KH_VER"
-curl -fsSL "https://raw.githubusercontent.com/lithqube/klubhub-dj/$KH_VER/docker-compose.prod.yml" \
+curl -fsSL "https://raw.githubusercontent.com/EUN-Records/klubhub/$KH_VER/docker-compose.prod.yml" \
   -o "$KH_DIR/docker-compose.prod.yml"
-curl -fsSL "https://raw.githubusercontent.com/lithqube/klubhub-dj/$KH_VER/.env.example" \
+curl -fsSL "https://raw.githubusercontent.com/EUN-Records/klubhub/$KH_VER/.env.example" \
   -o "$KH_DIR/.env.example"
 cp "$KH_DIR/.env.example" "$KH_DIR/.env"
 

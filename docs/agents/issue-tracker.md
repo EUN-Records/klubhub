@@ -1,6 +1,6 @@
 # Issue tracker
 
-Tickets live on GitHub issues in `lithqube/klubhub` and are tracked on the [KlubHub build board](https://github.com/users/lithqube/projects/3).
+Tickets live on GitHub issues in `EUN-Records/klubhub` and are tracked on the [KlubHub build board](https://github.com/users/lithqube/projects/3).
 
 ## Ticket format
 

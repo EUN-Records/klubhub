@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/lithqube/klubhub-dj-api
+  IMAGE: ghcr.io/eun-records/klubhub-dj-api
 
 jobs:
   # One native runner per platform (QEMU builds of the Vite client hang,

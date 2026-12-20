@@ -8,7 +8,7 @@ The KlubHub DJ production stack is **one published app image** running supervise
 |---|---|---|---|
 | `db` | `postgres:16-alpine` | PostgreSQL 16 | not published |
 | `storage` | `dxflrs/garage:v2.2.0` | S3-compatible object store | loopback 39000 (S3), admin never published |
-| `app` | `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG}` | Single Go + Node + Chromium container, supervised | loopback 8080 |
+| `app` | `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG}` | Single Go + Node + Chromium container, supervised | loopback 8080 |
 
 Default state: **everything bound to loopback**. Remote access requires explicit override of `BIND_ADDRESS` and `S3_BIND`, and a host reverse proxy with authentication. TLS and CORS are not authentication.
 
@@ -20,7 +20,7 @@ Before any command, confirm:
 
 - [ ] Docker Engine 24+ with Compose v2, daemon running.
 - [ ] Architecture is `linux/amd64` or `linux/arm64`. Tags up to `v1.2.0` are `linux/arm64` only; on amd64 pick a tag that lists both platforms and set `APP_PLATFORM=linux/amd64`.
-- [ ] Host can pull `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}`.
+- [ ] Host can pull `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}`.
 - [ ] Selected `IMAGE_TAG` actually contains the runtime fixes. The default is `v1.3.1`; local changes do not propagate to existing GHCR tags.
 - [ ] Working directory is the repo root containing `docker-compose.prod.yml`.
 - [ ] The current branch is one you intend to deploy. Do not deploy a dirty tree.
@@ -111,8 +111,8 @@ Run all of these after any change to image tag, environment variables, or infras
 
 | Check | Command | Pass criteria |
 |---|---|---|
-| Image pullable | `docker pull "ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG}"` | Exit 0; no `403` |
-| Manifest architecture | `docker buildx imagetools inspect "ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG}" --raw` | Non-attestation descriptors for `linux/amd64` and `linux/arm64` (tags up to `v1.2.0`: `linux/arm64` only) |
+| Image pullable | `docker pull "ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG}"` | Exit 0; no `403` |
+| Manifest architecture | `docker buildx imagetools inspect "ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG}" --raw` | Non-attestation descriptors for `linux/amd64` and `linux/arm64` (tags up to `v1.2.0`: `linux/arm64` only) |
 | Binary version | `docker compose ... exec -T app /api -version` | `KlubHub-DJ <version>` matches `IMAGE_TAG` |
 | All services healthy | `docker compose ... ps` | Three rows, all `healthy` |
 | API health | `curl --fail http://127.0.0.1:8080/api/v1/health` | HTTP 200 |
@@ -134,10 +134,10 @@ Upgrades change `IMAGE_TAG`. They do not change infrastructure. Do not invent a 
 
 ```bash
 # 5.1 — Confirm the new tag is reachable.
-docker pull "ghcr.io/lithqube/klubhub-dj-api:${NEW_IMAGE_TAG:?}"
+docker pull "ghcr.io/eun-records/klubhub-dj-api:${NEW_IMAGE_TAG:?}"
 
 # 5.2 — Inspect manifest.
-docker buildx imagetools inspect "ghcr.io/lithqube/klubhub-dj-api:${NEW_IMAGE_TAG}" --raw
+docker buildx imagetools inspect "ghcr.io/eun-records/klubhub-dj-api:${NEW_IMAGE_TAG}" --raw
 # Expect non-attestation descriptors for linux/amd64 and linux/arm64.
 
 # 5.3 — Back up before rolling the image tag. Never upgrade without a backup.
@@ -291,7 +291,7 @@ This document is written for agents. If you're a human setting up KlubHub DJ, yo
 
 What you do need a human for:
 
-- **First-time GHCR setup.** The published `ghcr.io/lithqube/klubhub-dj-api` package is private by default after the first workflow run. Open Settings → Packages → `klubhub-dj-api` → Danger Zone → Change visibility → Public, if you want anonymous pulls. Otherwise document a credential helper for operators.
+- **First-time GHCR setup.** The published `ghcr.io/eun-records/klubhub-dj-api` package is private by default after the first workflow run. Open Settings → Packages → `klubhub-dj-api` → Danger Zone → Change visibility → Public, if you want anonymous pulls. Otherwise document a credential helper for operators.
 - **Production reverse proxy + auth.** KlubHub DJ has no built-in user authentication. You decide what fronts the app: nginx + basic auth, Caddy + OIDC, Cloudflare Access, Tailscale, a VPN. The reverse proxy chapter above gives a starting nginx config.
 - **Backups off-host.** The backup script writes to a local path. Decide where the archives actually live (S3, rsync target, Borg repo, etc.) and secure `.local/prod/` with the same backup policy. The two halves of state — database + objects, and private credentials — must be backed up together or restore is meaningless.
 - **Disaster recovery drill.** Run `bash scripts/restore.sh` once against a disposable copy of the volumes. Verify the recovered records, the recovered objects, and a rendered image. Until you've done that, you don't have backups — you have a script.

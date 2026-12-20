@@ -19,7 +19,7 @@ const (
 
 	// RA's edge rejects Go's anonymous default User-Agent with a 403 block
 	// page. Identify the app honestly instead of impersonating a browser.
-	userAgent = "KlubHubDJ/1.0 (self-hosted DJ tool; +https://github.com/lithqube/klubhub-dj)"
+	userAgent = "KlubHubDJ/1.0 (self-hosted DJ tool; +https://github.com/EUN-Records/klubhub)"
 
 	// RA serves site-relative links ("/dj/figuds"); this makes them absolute.
 	siteURL = "https://ra.co"

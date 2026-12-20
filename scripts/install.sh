@@ -30,12 +30,12 @@
 # =============================================================================
 set -euo pipefail
 
-REPO_URL="${KLUBHUB_REPO_URL:-https://github.com/lithqube/klubhub.git}"
-REGISTRY="ghcr.io/lithqube"
+REPO_URL="${KLUBHUB_REPO_URL:-https://github.com/EUN-Records/klubhub.git}"
+REGISTRY="ghcr.io/eun-records"
 NATS_BOX_IMAGE="natsio/nats-box:0.20.0"
 HISTORY=200 # commits searched for the newest published image
 # Where ./klubhub fetches this installer again if its saved copy is missing.
-INSTALLER_URL="${KLUBHUB_INSTALLER_URL:-https://raw.githubusercontent.com/lithqube/klubhub/main/scripts/install.sh}"
+INSTALLER_URL="${KLUBHUB_INSTALLER_URL:-https://raw.githubusercontent.com/EUN-Records/klubhub/main/scripts/install.sh}"
 
 # ---------------------------------------------------------------- output ----
 if [[ -t 1 ]]; then B=$'\033[1m'; D=$'\033[2m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; N=$'\033[0m'
@@ -460,17 +460,17 @@ resolve_ref() { # sets REF: --release > --ref/env > saved ref > main
 }
 
 registry_token() { # repo — anonymous pull token, no docker login needed
-  curl -fsS "https://ghcr.io/token?scope=repository:lithqube/$1:pull" 2>/dev/null | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'
+  curl -fsS "https://ghcr.io/token?scope=repository:eun-records/$1:pull" 2>/dev/null | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'
 }
 image_exists() { # repo, tag
   local token; token="$(registry_token "$1")"; [[ -n "$token" ]] || return 1
   curl -fsS -o /dev/null -H "Authorization: Bearer $token" \
     -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json" \
-    "https://ghcr.io/v2/lithqube/$1/manifests/$2"
+    "https://ghcr.io/v2/eun-records/$1/manifests/$2"
 }
 image_tags() { # repo — every published tag, one per line
   local token; token="$(registry_token "$1")"; [[ -n "$token" ]] || return 1
-  curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/lithqube/$1/tags/list?n=10000" 2>/dev/null \
+  curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/eun-records/$1/tags/list?n=10000" 2>/dev/null \
     | sed -e 's/.*"tags":\[//' -e 's/\].*//' | tr ',' '\n' | tr -d '" '
 }
 resolve_tag() { # var, image repo, flag name

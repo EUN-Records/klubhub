@@ -12,7 +12,7 @@ For a production install on one machine, the installer does everything below for
 curl -fsSL https://klubhub.io/install.sh | bash
 ```
 
-`klubhub.io/install.sh` is this repository's `scripts/install.sh`, published by the site build; `https://raw.githubusercontent.com/lithqube/klubhub/main/scripts/install.sh` serves the same file. It checks Docker (Compose v2), git, curl, openssl and python3 plus free ports; fetches this repository at one commit into `~/klubhub` and uses the newest images CI built from that commit or its history (images are only rebuilt when a product's files change); creates all secrets (never overwriting existing ones); starts the stack(s); and for Promoter creates the NATS credentials (`nsc` runs in a container), the encryption key and your organisation, printing a one-time owner sign-up link. Everything stays on `127.0.0.1` unless you choose otherwise.
+`klubhub.io/install.sh` is this repository's `scripts/install.sh`, published by the site build; `https://raw.githubusercontent.com/EUN-Records/klubhub/main/scripts/install.sh` serves the same file. It checks Docker (Compose v2), git, curl, openssl and python3 plus free ports; fetches this repository at one commit into `~/klubhub` and uses the newest images CI built from that commit or its history (images are only rebuilt when a product's files change); creates all secrets (never overwriting existing ones); starts the stack(s); and for Promoter creates the NATS credentials (`nsc` runs in a container), the encryption key and your organisation, printing a one-time owner sign-up link. Everything stays on `127.0.0.1` unless you choose otherwise.
 
 Non-interactive examples:
 
@@ -160,7 +160,7 @@ Use `docker-compose.prod.yml` **alone**, not merged with the development files. 
 |---|---|---|
 | `db` | `postgres:16-alpine` | PostgreSQL; no published host port. |
 | `storage` | `dxflrs/garage:v2.2.0` | Garage S3; loopback host port 39000 by default. |
-| `app` | `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}` | One supervised Go + Nuxt/Node + Playwright app container. |
+| `app` | `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}` | One supervised Go + Nuxt/Node + Playwright app container. |
 
 To run a build newer than the default release, export `IMAGE_TAG` to its `sha-<commit>` tag from [container images](./container-images.md) before setup.
 
@@ -247,10 +247,10 @@ Requirements: Docker with Compose v2, `openssl`, and
 NATS credentials.
 
 No versioned Promoter release exists yet — only `sha-<commit>` tags are
-published to `ghcr.io/lithqube/klubhub-promoter-api`. The first `v*` release
+published to `ghcr.io/eun-records/klubhub-promoter-api`. The first `v*` release
 tag pushed to the repository will also publish `:vX.Y.Z` for the Promoter. `PROMOTER_TAG` has no
 default, so `docker compose` refuses to start until you set it: pick the
-newest tag from a [package listing](https://github.com/lithqube/klubhub/pkgs/container/klubhub-promoter-api)
+newest tag from a [package listing](https://github.com/EUN-Records/klubhub/pkgs/container/klubhub-promoter-api)
 (the one-line installer does this resolution for you).
 
 ```bash
