@@ -600,7 +600,11 @@ write_settings'''))
 
 
 class BackupStackTests(unittest.TestCase):
-    DOCKER_STUB = '''case "$*" in
+    # Like the real compose file, the Promoter project fails without PROMOTER_TAG.
+    DOCKER_STUB = '''if [[ "$*" == *docker-compose.promoter.yml* && -z "${PROMOTER_TAG:-}" ]]; then
+  echo "required variable PROMOTER_TAG is missing a value" >&2; exit 1
+fi
+case "$*" in
   *"ps -q db"*|*"ps -q promoter-db"*) [[ "${SB_RUNNING:-0}" == 1 ]] && echo fake-container-id; exit 0 ;;
   *"exec -T db pg_dump"*) echo "-- DJ dump"; exit 0 ;;
   *"exec -T promoter-db pg_dump"*) echo "-- Promoter dump"; exit 0 ;;
@@ -634,11 +638,11 @@ KLUBHUB_PROMOTER_TAG=sha-old456
         (prom / 'kek').write_text('''kek-material
 ''')
 
-    def run_backup(self, sb, running):
+    def run_backup(self, sb, running, tags='ORIGIN=http://localhost:8090; PROMOTER_TAG=sha-y'):
         self.seed_install(sb)
         sb.stub('docker', self.DOCKER_STUB)
         r = sb.bash(sourced(f'''DIR="{sb.dir}"; DJ=1; PROMOTER=1
-ORIGIN=http://localhost:8090; PROMOTER_TAG=sha-y
+{tags}
 backup_stack
 echo "BACKUP_DIR=$BACKUP_DIR"'''), SB_RUNNING=running)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -663,6 +667,13 @@ echo "BACKUP_DIR=$BACKUP_DIR"'''), SB_RUNNING=running)
         with tarfile.open(backup / 'dj-garage-data.tar.gz') as tf:
             self.assertIn('data/object', tf.getnames())
         self.assertIn('backup complete', r.stdout)
+
+    def test_backup_only_dumps_running_promoter_with_saved_tag(self):
+        # ./klubhub backup and the pre-update backup run before resolve_tag.
+        sb = Sandbox(self)
+        backup = self.backup_dir(self.run_backup(sb, '1', tags=''))
+        self.assertEqual((backup / 'promoter-postgres.sql').read_text().strip(), '-- Promoter dump')
+        self.assertFalse((backup / 'promoter-postgres-data.tar.gz').exists())
 
     def test_stopped_stack_is_copied_raw(self):
         sb = Sandbox(self)

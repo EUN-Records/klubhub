@@ -550,7 +550,10 @@ dj_compose() {
 }
 
 promoter_compose() {
-  (cd "$DIR" && PROMOTER_TAG="$PROMOTER_TAG" PROMOTER_PUBLIC_ORIGIN="$ORIGIN" \
+  # Backups run before resolve_tag (and alone with --backup-only): fall back to
+  # the saved tag and origin, or compose fails and a running database looks stopped.
+  (cd "$DIR" && PROMOTER_TAG="${PROMOTER_TAG:-$(saved KLUBHUB_PROMOTER_TAG)}" \
+    PROMOTER_PUBLIC_ORIGIN="${ORIGIN:-$(saved KLUBHUB_ORIGIN)}" \
     with_env "$DIR/.local/promoter.env" docker compose --env-file /dev/null -p "$P_PROJECT" -f docker-compose.promoter.yml "$@")
 }
 
