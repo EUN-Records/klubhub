@@ -34,6 +34,8 @@ REPO_URL="${KLUBHUB_REPO_URL:-https://github.com/EUN-Records/klubhub.git}"
 REGISTRY="ghcr.io/eun-records"
 NATS_BOX_IMAGE="natsio/nats-box:0.20.0"
 HISTORY=200 # commits searched for the newest published image
+# Compose projects; --name gives each install on one machine its own.
+DJ_PROJECT="klubhub-dj-prod"; P_PROJECT="klubhub-promoter"
 # Where ./klubhub fetches this installer again if its saved copy is missing.
 INSTALLER_URL="${KLUBHUB_INSTALLER_URL:-https://raw.githubusercontent.com/EUN-Records/klubhub/main/scripts/install.sh}"
 
@@ -62,6 +64,9 @@ Products
 
 Install
   --dir DIR                install directory (default: ~/klubhub)
+  --name NAME              name this install so several can run on one machine
+                           (lowercase letters, digits, dashes; set on the first
+                           install and kept, e.g. one per tenant)
   --ref REF                branch, tag or commit to install (default: main;
                            --release picks the newest v* release tag instead)
   --release                update to the newest v* release tag (overrides a
@@ -177,7 +182,7 @@ parse_args() {
   ORIGIN="${KLUBHUB_ORIGIN:-}"; ORG_NAME="${KLUBHUB_ORG_NAME:-}"; SLUG="${KLUBHUB_SLUG:-}"
   OWNER_EMAIL="${KLUBHUB_OWNER_EMAIL:-}"; OWNER_NAME="${KLUBHUB_OWNER_NAME:-}"
   TZNAME="${KLUBHUB_TIMEZONE:-}"; CURRENCY="${KLUBHUB_CURRENCY:-}"; EMULATE="${KLUBHUB_EMULATE_ARM64:-0}"
-  CHECK="${KLUBHUB_CHECK:-0}"
+  CHECK="${KLUBHUB_CHECK:-0}"; NAME="${KLUBHUB_NAME:-}"
   [[ -z "${KLUBHUB_BIND:-}" ]]           || { set_var dj "API_BIND=$KLUBHUB_BIND"; set_var dj "S3_BIND=$KLUBHUB_BIND"; set_var promoter "PROMOTER_BIND=$KLUBHUB_BIND"; }
   [[ -z "${KLUBHUB_DJ_PORT:-}" ]]        || set_var dj "API_PORT=$KLUBHUB_DJ_PORT"
   [[ -z "${KLUBHUB_DJ_URL:-}" ]]         || { normalize_origin KLUBHUB_DJ_URL "$KLUBHUB_DJ_URL"; set_var dj "CORS_ORIGIN=$NORM_ORIGIN"; }
@@ -189,6 +194,7 @@ parse_args() {
     case "$1" in
       --dj) DJ=1 ;; --promoter) PROMOTER=1 ;; --both) DJ=1; PROMOTER=1 ;;
       --dir) need_val "$@"; DIR="$2"; shift ;;
+      --name) need_val "$@"; NAME="$2"; shift ;;
       --ref) need_val "$@"; REF="$2"; shift ;;
       --dj-tag) need_val "$@"; DJ_TAG="$2"; shift ;;
       --promoter-tag) need_val "$@"; PROMOTER_TAG="$2"; shift ;;
@@ -222,6 +228,17 @@ parse_args() {
     shift
   done
   case "$DIR" in /*) ;; *) DIR="$PWD/$DIR" ;; esac
+  set_name
+}
+
+set_name() { # NAME → project names; the name an install started with is kept
+  local was; was="$(saved KLUBHUB_NAME)"
+  if [[ -n "$NAME" && -f "$DIR/.local/installer.env" && "$NAME" != "$was" ]]; then
+    die "$DIR was installed $(if [[ -n "$was" ]]; then echo "as '$was'"; else echo "without --name"; fi); its data belongs to that name. Leave --name out, or install into another --dir."
+  fi
+  NAME="${NAME:-$was}"
+  [[ -z "$NAME" || "$NAME" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die "--name takes lowercase letters, digits and dashes (up to 31), e.g. eunrecords."
+  DJ_PROJECT="klubhub-dj-prod${NAME:+-$NAME}"; P_PROJECT="klubhub-promoter${NAME:+-$NAME}"
 }
 
 choose_products() {
@@ -501,8 +518,8 @@ resolve_tag() { # var, image repo, flag name
 install_dj() {
   step "KlubHub DJ"
   resolve_tag DJ_TAG klubhub-dj-api --dj-tag
-  check_ports klubhub-dj-prod "UI/API $DJ_PORT" "storage $S3_PORT_V"
-  (cd "$DIR" && IMAGE_TAG="$DJ_TAG" with_env "$DIR/.local/dj.env" bash scripts/setup.sh prod) \
+  check_ports "$DJ_PROJECT" "UI/API $DJ_PORT" "storage $S3_PORT_V"
+  (cd "$DIR" && COMPOSE_PROJECT_NAME="$DJ_PROJECT" IMAGE_TAG="$DJ_TAG" with_env "$DIR/.local/dj.env" bash scripts/setup.sh prod) \
     || die "DJ setup failed (see above). Re-running is safe."
   wait_http "http://$DJ_HOST:$DJ_PORT/api/v1/health" "DJ" 300 || health_failed "DJ"
 }
@@ -529,18 +546,18 @@ local_tz() {
 }
 dj_compose() {
   (cd "$DIR" && IMAGE_TAG="$(saved KLUBHUB_DJ_TAG)" with_env "$DIR/.local/dj.env" \
-    docker compose --env-file /dev/null -p klubhub-dj-prod -f docker-compose.prod.yml "$@")
+    docker compose --env-file /dev/null -p "$DJ_PROJECT" -f docker-compose.prod.yml "$@")
 }
 
 promoter_compose() {
   (cd "$DIR" && PROMOTER_TAG="$PROMOTER_TAG" PROMOTER_PUBLIC_ORIGIN="$ORIGIN" \
-    with_env "$DIR/.local/promoter.env" docker compose --env-file /dev/null -f docker-compose.promoter.yml "$@")
+    with_env "$DIR/.local/promoter.env" docker compose --env-file /dev/null -p "$P_PROJECT" -f docker-compose.promoter.yml "$@")
 }
 
 install_promoter() {
   step "KlubHub Promoter"
   resolve_tag PROMOTER_TAG klubhub-promoter-api --promoter-tag
-  check_ports klubhub-promoter "UI/API $P_PORT"
+  check_ports "$P_PROJECT" "UI/API $P_PORT"
   ask ORIGIN "URL you'll open Promoter at (door phones need the same)" "http://localhost:$P_PORT"
   valid_url "Promoter URL" "$ORIGIN"
 
@@ -627,7 +644,7 @@ backup_stack() { # snapshot data + secrets before an update pulls new images
       if dj_compose cp db:/var/lib/postgresql/data/. "$tmp/data" 2>/dev/null; then
         tar -czf "$dir/dj-postgres-data.tar.gz" -C "$tmp" data
         ok "DJ database volume copied (stack was stopped)"
-      elif docker volume inspect klubhub-dj-prod_db_data >/dev/null 2>&1; then
+      elif docker volume inspect "${DJ_PROJECT}_db_data" >/dev/null 2>&1; then
         rm -rf "$tmp"
         die "DJ database volume exists but could not be copied; not updating without a backup."
       else
@@ -655,7 +672,7 @@ backup_stack() { # snapshot data + secrets before an update pulls new images
       if promoter_compose cp promoter-db:/var/lib/postgresql/data/. "$tmp/data" 2>/dev/null; then
         tar -czf "$dir/promoter-postgres-data.tar.gz" -C "$tmp" data
         ok "Promoter database volume copied (stack was stopped)"
-      elif docker volume inspect klubhub-promoter_promoter-db >/dev/null 2>&1; then
+      elif docker volume inspect "${P_PROJECT}_promoter-db" >/dev/null 2>&1; then
         rm -rf "$tmp"
         die "Promoter database volume exists but could not be copied; not updating without a backup."
       else
@@ -692,6 +709,7 @@ write_settings() {
   (umask 077; {
     echo "# Written by the KlubHub installer; reused by ./klubhub and re-runs."
     echo "KLUBHUB_DJ=$DJ"; echo "KLUBHUB_PROMOTER=$PROMOTER"; echo "KLUBHUB_REF=$REF"
+    echo "KLUBHUB_NAME=${NAME:-}"
     echo "KLUBHUB_COMMIT=${COMMIT_FULL:-}"
     echo "KLUBHUB_DJ_TAG=${DJ_TAG:-}"; echo "KLUBHUB_PROMOTER_TAG=${PROMOTER_TAG:-}"; echo "KLUBHUB_ORIGIN=${ORIGIN:-}"
     echo "KLUBHUB_PREV_REF=${prev_ref:-}"; echo "KLUBHUB_PREV_COMMIT=${prev_commit:-}"
@@ -708,12 +726,12 @@ write_settings() {
 set -euo pipefail
 cd "$(dirname "$0")"
 v() { sed -n "s/^$1=//p" .local/installer.env | tail -1; }
-DJ="$(v KLUBHUB_DJ)"; PROMOTER="$(v KLUBHUB_PROMOTER)"
+DJ="$(v KLUBHUB_DJ)"; PROMOTER="$(v KLUBHUB_PROMOTER)"; NAME="$(v KLUBHUB_NAME)"
 with_env() { local f="$1"; shift; ( if [[ -f "$f" ]]; then while IFS= read -r l; do [[ "$l" == *=* ]] && export "${l?}"; done <"$f"; fi; "$@" ); }
 dj()       { IMAGE_TAG="$(v KLUBHUB_DJ_TAG)" with_env .local/dj.env \
-             docker compose --env-file /dev/null -p klubhub-dj-prod -f docker-compose.prod.yml "$@"; }
+             docker compose --env-file /dev/null -p "klubhub-dj-prod${NAME:+-$NAME}" -f docker-compose.prod.yml "$@"; }
 promoter() { PROMOTER_TAG="$(v KLUBHUB_PROMOTER_TAG)" PROMOTER_PUBLIC_ORIGIN="$(v KLUBHUB_ORIGIN)" with_env .local/promoter.env \
-             docker compose --env-file /dev/null -f docker-compose.promoter.yml "$@"; }
+             docker compose --env-file /dev/null -p "klubhub-promoter${NAME:+-$NAME}" -f docker-compose.promoter.yml "$@"; }
 each() { if [[ "$DJ" == 1 ]]; then dj "$@"; fi; if [[ "$PROMOTER" == 1 ]]; then promoter "$@"; fi; }
 products() { local f=(); [[ "$DJ" == 1 ]] && f+=(--dj); [[ "$PROMOTER" == 1 ]] && f+=(--promoter); echo "${f[@]}"; }
 installer() { # the saved copy, else the one in this checkout, else download it
@@ -800,13 +818,13 @@ check_only() {
   step "Would install"
   if [[ "$DJ" == 1 ]]; then
     resolve_tag DJ_TAG klubhub-dj-api --dj-tag
-    check_ports klubhub-dj-prod "UI/API $DJ_PORT" "storage $S3_PORT_V"
+    check_ports "$DJ_PROJECT" "UI/API $DJ_PORT" "storage $S3_PORT_V"
     ok "DJ on $(env_get "$DIR/.local/dj.env" CORS_ORIGIN) (port $DJ_PORT free or ours)"
     cors_rule_lines
   fi
   if [[ "$PROMOTER" == 1 ]]; then
     resolve_tag PROMOTER_TAG klubhub-promoter-api --promoter-tag
-    check_ports klubhub-promoter "UI/API $P_PORT"
+    check_ports "$P_PROJECT" "UI/API $P_PORT"
     ok "Promoter on ${ORIGIN:-http://localhost:$P_PORT} (port $P_PORT free or ours)"
   fi
   printf '\n  Everything looks ready. Run again without --check to install.\n\n'

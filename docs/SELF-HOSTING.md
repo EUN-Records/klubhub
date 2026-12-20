@@ -31,6 +31,7 @@ curl -fsSL …/install.sh | bash -s -- --both --yes \
 |---|---|---|
 | `--dj`, `--promoter`, `--both` | ask | Products to install |
 | `--dir DIR` | `~/klubhub` | Install directory |
+| `--name NAME` | none | Name this install so several can run on one machine, each with its own Compose projects and volumes (give each its own ports too). Set it on the first install; it is kept and cannot be changed. |
 | `--ref REF` | `main` | Branch, tag or commit; images default to the newest `sha-<commit>` build in its history (`--dj-tag`, `--promoter-tag` override) |
 | `--check` | off | Check the machine and show the commit, images and ports that would be used; starts nothing |
 | `--bind ADDR` | `127.0.0.1` | Host address to publish on (`0.0.0.0` only behind a firewall or VPN) |
