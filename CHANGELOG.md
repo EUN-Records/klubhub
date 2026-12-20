@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Installer: `./klubhub backup` and the automatic backup before
+  `./klubhub update` dumped a running Promoter database only when the
+  Promoter image tag happened to be set. Otherwise Compose failed, the
+  database looked stopped, and its files were copied while it was running,
+  which may not restore. The backup now uses the saved tag and origin.
+
 ### Security
 
 - Go 1.26.12 and `golang.org/x/net` v0.64.0 clear new govulncheck findings in
