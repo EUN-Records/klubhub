@@ -531,6 +531,74 @@ write_settings'''))
         self.assertIn('No previous version recorded', r.stderr)
 
 
+class InstallNameTests(unittest.TestCase):
+    """--name lets several installs share one machine: each gets its own
+    Compose projects (and so its own volumes and networks)."""
+
+    def projects(self, sb, *args, seed=None):
+        if seed is not None:
+            (sb.dir / '.local').mkdir(parents=True, exist_ok=True)
+            (sb.dir / '.local' / 'installer.env').write_text(seed)
+        argv = ' '.join(f'"{a}"' for a in args)
+        return sb.bash(sourced(f'parse_args --dir "{sb.dir}" {argv}\necho "$NAME|$DJ_PROJECT|$P_PROJECT"'))
+
+    def test_default_keeps_the_existing_project_names(self):
+        r = self.projects(Sandbox(self))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), '|klubhub-dj-prod|klubhub-promoter')
+
+    def test_name_suffixes_both_projects(self):
+        r = self.projects(Sandbox(self), '--name', 'eunrecords')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), 'eunrecords|klubhub-dj-prod-eunrecords|klubhub-promoter-eunrecords')
+
+    def test_env_var_sets_the_name(self):
+        sb = Sandbox(self)
+        r = sb.bash(sourced(f'parse_args --dir "{sb.dir}"\necho "$DJ_PROJECT"'), KLUBHUB_NAME='label-2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), 'klubhub-dj-prod-label-2')
+
+    def test_invalid_names_are_rejected(self):
+        for bad in ('EUN', 'eun_records', '-eun', 'a' * 32, 'eun records'):
+            r = self.projects(Sandbox(self), '--name', bad)
+            self.assertNotEqual(r.returncode, 0, bad)
+            self.assertIn('--name takes lowercase letters', r.stderr, bad)
+
+    def test_rerun_without_name_keeps_the_saved_one(self):
+        r = self.projects(Sandbox(self), seed='KLUBHUB_NAME=eunrecords\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), 'eunrecords|klubhub-dj-prod-eunrecords|klubhub-promoter-eunrecords')
+
+    def test_changing_the_name_of_an_install_is_refused(self):
+        r = self.projects(Sandbox(self), '--name', 'other', seed='KLUBHUB_NAME=eunrecords\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("installed as 'eunrecords'", r.stderr)
+
+    def test_naming_an_unnamed_install_is_refused(self):
+        r = self.projects(Sandbox(self), '--name', 'eunrecords', seed='KLUBHUB_REF=main\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('installed without --name', r.stderr)
+
+    def test_compose_helpers_and_wrapper_use_the_named_projects(self):
+        sb = Sandbox(self)
+        sb.stub('docker', 'echo "docker $*"\n')
+        (sb.dir / '.local').mkdir(parents=True)
+        r = sb.bash(sourced(f'''parse_args --dir "{sb.dir}" --name eunrecords
+DJ_KEEP=0; PROMOTER_KEEP=0; DJ=1; PROMOTER=1
+REF=main; COMMIT_FULL=abc; DJ_TAG=sha-1; PROMOTER_TAG=sha-2
+ORIGIN=http://localhost:8090; INSTALLER_URL=https://example.invalid/install.sh
+dj_compose ps; promoter_compose ps
+write_settings'''))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('-p klubhub-dj-prod-eunrecords -f docker-compose.prod.yml ps', r.stdout)
+        self.assertIn('-p klubhub-promoter-eunrecords -f docker-compose.promoter.yml ps', r.stdout)
+        self.assertEqual(read_env(sb.dir / '.local' / 'installer.env')['KLUBHUB_NAME'], 'eunrecords')
+        w = sb.bash(f'bash "{sb.dir}/klubhub" status')
+        self.assertEqual(w.returncode, 0, w.stderr)
+        self.assertIn('-p klubhub-dj-prod-eunrecords -f docker-compose.prod.yml ps', w.stdout)
+        self.assertIn('-p klubhub-promoter-eunrecords -f docker-compose.promoter.yml ps', w.stdout)
+
+
 class BackupStackTests(unittest.TestCase):
     DOCKER_STUB = '''case "$*" in
   *"ps -q db"*|*"ps -q promoter-db"*) [[ "${SB_RUNNING:-0}" == 1 ]] && echo fake-container-id; exit 0 ;;
