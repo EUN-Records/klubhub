@@ -95,6 +95,7 @@ jobs:
   # pushed by digest and image-merge tags and signs the combined image.
   image:
     name: image (${{ matrix.arch }})
+    if: github.repository == 'EUN-Records/klubhub' # publish only from the public repo, never from a private copy
     needs: [secrets-scan, go, frontend]
     strategy:
       matrix:

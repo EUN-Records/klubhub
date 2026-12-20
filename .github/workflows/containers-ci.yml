@@ -36,6 +36,7 @@ jobs:
   # image-merge tags and signs the combined image. Mirrors promoter-ci.yml.
   image:
     name: image (${{ matrix.arch }})
+    if: github.repository == 'EUN-Records/klubhub' # publish only from the public repo, never from a private copy
     strategy:
       matrix:
         include:
