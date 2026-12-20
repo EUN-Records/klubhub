@@ -31,7 +31,7 @@ E2E: `pnpm nx e2e @dev/dj-e2e`, `pnpm nx e2e @dev/promoter-e2e`.
 
 | Item | Where |
 |---|---|
-| Images | `ghcr.io/lithqube/klubhub-dj-api` (arm64), `ghcr.io/lithqube/klubhub-promoter-api` (amd64 + arm64) |
+| Images | `ghcr.io/eun-records/klubhub-dj-api` (arm64), `ghcr.io/eun-records/klubhub-promoter-api` (amd64 + arm64) |
 | Tags | `sha-<commit>` from `main`; `vX.Y.Z` from a pushed `v*` git tag ([container images](../container-images.md)) |
 | Installer | `scripts/install.sh` (`--dj`, `--promoter`, `--release`) |
 | Notes | `CHANGELOG.md`, `docs/release-notes/` |

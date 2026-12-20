@@ -32,7 +32,7 @@ cp -R dist/demo dist/site/demo
 These are manual steps; adding files to the repository does not change GitHub settings or DNS.
 
 1. Verify ownership of `klubhub.io` in the GitHub account/organization's **Settings → Pages**, using the TXT record GitHub supplies. Keep that record. Confirm Pages is available for the repository's visibility and GitHub plan.
-2. In `lithqube/klubhub` → **Settings → Pages**, select **GitHub Actions** as the build source, not branch publishing.
+2. In `EUN-Records/klubhub` → **Settings → Pages**, select **GitHub Actions** as the build source, not branch publishing.
 3. Set the custom domain to **klubhub.io** and save **before changing DNS**, to reduce takeover risk. The included `CNAME` documents the intended host, but GitHub ignores it for custom Actions publishing: the Pages setting is required.
 4. At your DNS provider, point the apex (`@`) to these GitHub Pages IPv4 addresses, replacing conflicting apex website A/AAAA/ALIAS records only. Preserve mail and verification records:
 
@@ -42,7 +42,7 @@ These are manual steps; adding files to the repository does not change GitHub se
    | A | @ | 185.199.109.153 |
    | A | @ | 185.199.110.153 |
    | A | @ | 185.199.111.153 |
-   | CNAME | www | lithqube.github.io |
+   | CNAME | www | eun-records.github.io |
 
    The `www` record is optional but recommended for GitHub's redirect to the apex. Do not point it to the repository path. Do not add wildcard DNS. If stale AAAA records exist, remove them or replace them with the current IPv6 values from the official guide below.
 5. Merge/push the approved site changes to `main`, or run **Deploy KlubHub site** manually from Actions. The `github-pages` environment must allow deployment from `main`; approve it if protection rules require that.

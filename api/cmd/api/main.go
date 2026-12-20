@@ -46,7 +46,7 @@ import (
 const healthcheckTimeout = 5 * time.Second
 
 // Package identifier. Each KlubHub product builds its own binary under a
-// distinct image (e.g. ghcr.io/lithqube/klubhub-dj-api). The product name is
+// distinct image (e.g. ghcr.io/eun-records/klubhub-dj-api). The product name is
 // injected at build time so `/api -version` reports both the product and
 // the released version in a single line.
 //

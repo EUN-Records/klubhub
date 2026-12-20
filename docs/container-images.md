@@ -1,6 +1,6 @@
 # Container images
 
-The production deployment uses one app package, `ghcr.io/lithqube/klubhub-dj-api`, plus PostgreSQL and Garage. Follow [Setup and Self-Hosting](./SELF-HOSTING.md) for the canonical provisioning flow.
+The production deployment uses one app package, `ghcr.io/eun-records/klubhub-dj-api`, plus PostgreSQL and Garage. Follow [Setup and Self-Hosting](./SELF-HOSTING.md) for the canonical provisioning flow.
 
 ## Runtime and release status
 
@@ -14,7 +14,7 @@ The combined app image built from `apps/dj/Dockerfile` runs **Go + Nuxt/Node + P
 |---|---|
 | `db` | `postgres:16-alpine` |
 | `storage` | `dxflrs/garage:v2.2.0` |
-| `app` (combined) | `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}` |
+| `app` (combined) | `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}` |
 
 The production Compose file is standalone and image-only. Do not merge it with the default development Compose file, which builds the API from local source. Override `IMAGE_REPOSITORY` only when intentionally using a different app registry package. There are no separate `/api` and `/frontend` production packages in this deployment contract.
 
@@ -26,7 +26,7 @@ Tags published before this change (`v1.2.0` and earlier) are `linux/arm64` only.
 
 ## Tags and publishing
 
-`.github/workflows/containers-ci.yml` builds from the repository root and uses `apps/dj/Dockerfile`. It publishes to `ghcr.io/lithqube/klubhub-dj-api`; verify that path agrees with the deployment's `IMAGE_REPOSITORY` when renaming or forking the repository.
+`.github/workflows/containers-ci.yml` builds from the repository root and uses `apps/dj/Dockerfile`. It publishes to `ghcr.io/eun-records/klubhub-dj-api`; verify that path agrees with the deployment's `IMAGE_REPOSITORY` when renaming or forking the repository.
 
 Three tag paths are supported:
 
@@ -51,8 +51,8 @@ A 403 indicates an access failure, not proof that an image contains the fix or e
 Set `IMAGE_TAG` to the accessible version you intend to deploy. These commands require it to be explicitly selected and do not fall back to an old tag:
 
 ```bash
-docker pull "ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}"
-docker buildx imagetools inspect "ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}"
+docker pull "ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}"
+docker buildx imagetools inspect "ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}"
 ```
 
 Inspect the runnable manifests for `linux/amd64` and `linux/arm64` (older tags: `linux/arm64` only). Build attestations can appear as additional non-runnable manifests; do not mistake them for extra supported CPU architectures. Record the digest and test the deployed UI, API, storage access, and image generation. Manifest inspection alone does not validate application startup.

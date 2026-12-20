@@ -1022,7 +1022,7 @@ Every choice maps to a specific requirement.
 | Database | `postgres:16-alpine`; production has no host database port. |
 | Object storage | `dxflrs/garage:v2.2.0`; S3-compatible, with private Garage configuration. |
 | Development | Default Compose file builds the API; Nuxt runs on the host. |
-| Production app | `ghcr.io/lithqube/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}`; supervised Go + Nuxt/Node + Playwright. |
+| Production app | `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}`; supervised Go + Nuxt/Node + Playwright. |
 | Production platform | `linux/amd64` and `linux/arm64` from `v1.3.1`; earlier published tags are `linux/arm64` only. |
 | Containerization | Docker Engine 24+ and Compose v2; distinct mode projects and volumes. |
 

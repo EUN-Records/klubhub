@@ -550,13 +550,13 @@ KlubHub DJ ships as a single `docker-compose.yml` with four services:
 Deployment is a single command:
 
 ```bash
-git clone https://github.com/lithqube/klubhub && cd klubhub && cp .env.example .env && docker compose -f docker-compose.prod.yml up -d
+git clone https://github.com/EUN-Records/klubhub && cd klubhub && cp .env.example .env && docker compose -f docker-compose.prod.yml up -d
 ```
 
 The `.env` file configures: Spotify/Discogs/MusicBrainz API keys, Instagram/Facebook API credentials, PostgreSQL connection, S3 credentials, ports, and timezone.
 
 > **Image naming.** The published package is
-> `ghcr.io/lithqube/klubhub-dj:v1.0.0` (linux/arm64 only). The single
+> `ghcr.io/eun-records/klubhub-dj:v1.0.0` (linux/arm64 only). The single
 > image carries both the API and the embedded UI; there is no separate
 > `klubhub-dj-frontend` image. See `docs/container-images.md`.
 

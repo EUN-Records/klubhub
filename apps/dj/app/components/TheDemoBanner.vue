@@ -42,7 +42,7 @@ onBeforeUnmount(() => { if (disarm) clearTimeout(disarm) })
       <a class="demo-link" href="https://klubhub.io/" rel="noopener">
         klubhub.io
       </a>
-      <a class="demo-link" href="https://github.com/lithqube/klubhub" rel="noopener" target="_blank">
+      <a class="demo-link" href="https://github.com/EUN-Records/klubhub" rel="noopener" target="_blank">
         Get it on GitHub <ExternalLink style="width:9px;height:9px;" aria-hidden="true" />
       </a>
     </span>

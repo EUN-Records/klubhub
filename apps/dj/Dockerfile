@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Application image ghcr.io/lithqube/klubhub-dj-api (linux/amd64 + linux/arm64).
+# Application image ghcr.io/eun-records/klubhub-dj-api (linux/amd64 + linux/arm64).
 # Each platform builds natively on its own CI runner, so stages use the
 # target platform.
 FROM node:22-bookworm-slim AS frontend-builder

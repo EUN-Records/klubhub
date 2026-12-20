@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# KlubHub Promoter application image: ghcr.io/lithqube/klubhub-promoter-api
+# KlubHub Promoter application image: ghcr.io/eun-records/klubhub-promoter-api
 # (linux/amd64 + linux/arm64). One container runs the Go API (public :8080)
 # and the Nuxt server (127.0.0.1:3000) under tini; Go proxies non-API paths.
 FROM node:22-bookworm-slim AS frontend-builder
