@@ -21,8 +21,8 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation
 }
 
-// Repository provides DB access for the outreach package. Single-user DJ
-// side — no tenant scoping (consistent with contacts/venues/gigs).
+// Repository provides DB access for the outreach package. The pool sets the
+// tenant and row level security applies it (ADR 0008).
 type Repository struct {
 	pool *pgxpool.Pool
 }
