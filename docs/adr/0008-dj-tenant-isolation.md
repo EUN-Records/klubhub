@@ -35,7 +35,9 @@ directly; moving them all to that style is a rewrite.
 2. The other tables, one area per change. Each needs an isolation test, and its
    single-row and unique indexes become per tenant (EPK, billing profile,
    invoice numbers, social accounts, template names). Done: contacts and venues
-   (migration 042).
+   (migration 042); billing profile, invoices, payments and finance entries
+   (043). Stored invoice PDFs, sent emails and agreements live in tables shared
+   with other areas and are still to do.
 3. Object storage keys, encryption keys and background workers per tenant.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
    fallback and with a login role that is not a superuser.
