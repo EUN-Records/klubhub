@@ -11,11 +11,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	appdb "github.com/klubhub/dj/api/internal/platform/db"
+	"github.com/klubhub/dj/api/internal/platform/migrations"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
-
-	"github.com/klubhub/dj/api/internal/platform/migrations"
 )
 
 var (
@@ -67,11 +67,11 @@ func TestMain(m *testing.M) {
 		println("RunMigrations:", err.Error())
 		os.Exit(1)
 	}
-	testPool, err = pgxpool.New(ctx, connStr)
+	testPool, err = appdb.NewPool(ctx, connStr)
 	if err != nil {
 		_ = testDB.Close()
 		_ = container.Terminate(ctx)
-		println("pgxpool.New:", err.Error())
+		println("db.NewPool:", err.Error())
 		os.Exit(1)
 	}
 	testTeardown = func() {

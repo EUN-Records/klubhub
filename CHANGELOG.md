@@ -6,6 +6,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Groundwork for one DJ app serving several DJs
+  ([ADR 0008](docs/adr/0008-dj-tenant-isolation.md)). Gigs and their links now
+  belong to a tenant, and the database hides other tenants' rows. An existing
+  install gets one tenant that owns all its gigs; nothing changes in use.
+
 ### Fixed
 
 - Installer: `./klubhub backup` and the automatic backup before

@@ -237,6 +237,9 @@ class Restore(unittest.TestCase):
         self.assertNotIn('--single-transaction', create[0])
         replay = [c for c in calls if c[0] == 'docker' and 'psql' in c and any(x in ('-f', '--file') for x in c) and ('--single-transaction' in c or 'ON_ERROR_STOP' in c)]
         self.assertIn('--single-transaction', replay[0])
+        role = [c for c in calls if any('CREATE ROLE klubhub_dj_app' in x for x in c)]
+        self.assertEqual(len(role), 1, calls)
+        self.assertLess(calls.index(role[0]), calls.index(replay[0]), 'the role must exist before the replay')
         self.assertTrue(any('ON_ERROR_STOP' in x for x in replay[0]))
         self.assertTrue(any('start' in c for c in calls))
 

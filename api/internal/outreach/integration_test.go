@@ -22,6 +22,7 @@ import (
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	appdb "github.com/klubhub/dj/api/internal/platform/db"
 	"github.com/klubhub/dj/api/internal/platform/docstore"
 	"github.com/klubhub/dj/api/internal/platform/email"
 	"github.com/klubhub/dj/api/internal/platform/migrations"
@@ -78,10 +79,10 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	_ = db.Close()
-	testPool, err = pgxpool.New(ctx, connStr)
+	testPool, err = appdb.NewPool(ctx, connStr)
 	if err != nil {
 		_ = container.Terminate(ctx)
-		println("pgxpool.New:", err.Error())
+		println("db.NewPool:", err.Error())
 		os.Exit(1)
 	}
 
