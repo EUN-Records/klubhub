@@ -15,7 +15,8 @@ import (
 // financeTables lists the tenant tables of this package, rows that point at
 // another table first.
 var financeTables = []string{"finance_entry_reconciliations", "finance_entry_attachments", "finance_entries",
-	"payments", "invoice_lines", "invoices", "billing_profiles"}
+	"payments", "invoice_lines", "invoices", "billing_profiles", "agreement_instances", "agreement_templates",
+	"email_messages", "documents"}
 
 // financeBooks is one DJ's data, with at least one row in every finance table.
 type financeBooks struct {
@@ -25,6 +26,10 @@ type financeBooks struct {
 	payment                     *Payment
 	entry                       *Entry
 	attachment                  *StoredAttachment
+	document                    *Document
+	email                       *EmailMessage
+	template                    *AgreementTemplate
+	agreement                   *AgreementInstance
 }
 
 func seedFinanceBooks(t *testing.T, name string) (context.Context, financeBooks) {
@@ -40,6 +45,15 @@ func seedFinanceBooks(t *testing.T, name string) (context.Context, financeBooks)
 	_, err := testDB.Exec(`INSERT INTO tenants (id, name) VALUES ($1, $2)`, b.tenant, name)
 	must(err)
 	t.Cleanup(func() {
+		// Documents cannot be deleted; only the table's owner can lift that.
+		if _, err := testDB.Exec(`ALTER TABLE documents DISABLE TRIGGER documents_immutable`); err != nil {
+			t.Error(err)
+		}
+		defer func() {
+			if _, err := testDB.Exec(`ALTER TABLE documents ENABLE TRIGGER documents_immutable`); err != nil {
+				t.Error(err)
+			}
+		}()
 		for _, table := range append(append([]string{}, financeTables...), "gigs", "contacts") {
 			if _, err := testDB.Exec(`DELETE FROM `+table+` WHERE tenant_id = $1`, b.tenant); err != nil {
 				t.Errorf("clean up %s: %v", table, err)
@@ -91,6 +105,18 @@ func seedFinanceBooks(t *testing.T, name string) (context.Context, financeBooks)
 	must(testPool.QueryRow(ctx, `INSERT INTO finance_entry_reconciliations
 		(gig_id, entry_id, reason, allowed_actions, gig_amount_minor, gig_currency, gig_payment_status, entry_updated_at)
 		VALUES ($1, $2, 'fee_changed', '{update,keep}', 100, 'EUR', 'paid', now()) RETURNING id`, b.gig, b.entry.ID).Scan(&b.recon))
+
+	b.document, err = NewDocumentRepository(testPool).CreateWithDetails(ctx, CreateDocumentRequest{OwnerType: DocumentOwnerInvoice, OwnerID: b.issued.ID,
+		Kind: DocumentKindInvoicePDF, Filename: "invoice.pdf", MimeType: "application/pdf"},
+		CreateDocumentDetails{StorageKey: "isolation/" + b.issued.ID.String(), SizeBytes: 1, ChecksumSHA256: "x"})
+	must(err)
+	b.email, err = NewEmailRepository(testPool).Create(ctx, &EmailMessage{Kind: "invoice_issued", OwnerType: "invoice", OwnerID: &b.issued.ID,
+		FromEmail: "dj@example.com", ToEmail: "club@example.com", Subject: name, Body: name, Status: EmailStatusQueued})
+	must(err)
+	b.template, err = NewAgreementTemplateRepository(testPool).Create(ctx, CreateAgreementTemplateRequest{Name: "Standard terms", ContentMD: name})
+	must(err)
+	b.agreement, err = NewAgreementInstanceRepository(testPool).Create(ctx, CreateAgreementInstanceRequest{TemplateID: b.template.ID, GigID: b.gig}, name, 1)
+	must(err)
 	return ctx, b
 }
 
@@ -117,8 +143,8 @@ func TestIntegration_BillingProfileAndNumbersArePerTenant(t *testing.T) {
 	}
 }
 
-// DJ B must not see or change DJ A's invoices, payments and finance entries,
-// even knowing their ids.
+// DJ B must not see or change DJ A's invoices, payments, finance entries,
+// documents, emails and agreements, even knowing their ids.
 func TestIntegration_FinanceIsIsolatedPerTenant(t *testing.T) {
 	requirePG(t)
 	ctxA, a := seedFinanceBooks(t, "DJ A")
@@ -174,6 +200,40 @@ func TestIntegration_FinanceIsIsolatedPerTenant(t *testing.T) {
 		EntryDate: "2026-10-03", Notes: "x", GigID: &a.gig})
 	refused("created an entry on A's gig", err, ErrEntryValidation)
 
+	documents, emails := NewDocumentRepository(testPool), NewEmailRepository(testPool)
+	templates, agreements := NewAgreementTemplateRepository(testPool), NewAgreementInstanceRepository(testPool)
+	_, err = documents.GetByID(ctxB, a.document.ID)
+	refused("read A's document", err, ErrDocumentNotFound)
+	if got, err := documents.ListByOwner(ctxB, DocumentOwnerInvoice, a.issued.ID); err != nil || len(got) != 0 {
+		t.Errorf("B listed %d of A's documents, err = %v", len(got), err)
+	}
+	_, err = emails.GetByID(ctxB, a.email.ID)
+	refused("read A's email", err, ErrEmailNotFound)
+	_, err = emails.UpdateStatus(ctxB, a.email.ID, EmailStatusSent, "", nil)
+	refused("marked A's email sent", err, ErrEmailNotFound)
+	if got, err := emails.ClaimFailedForRetry(ctxB, 10, 5, 1); err != nil || len(got) != 1 || got[0].ID != b.email.ID {
+		t.Errorf("B claimed %d emails to send, want only their own, err = %v", len(got), err)
+	}
+	_, err = templates.GetByID(ctxB, a.template.ID)
+	refused("read A's agreement template", err, ErrAgreementTemplateNotFound)
+	if got, err := templates.GetLatestByName(ctxB, a.template.Name); err != nil || got.ID != b.template.ID {
+		t.Errorf("B got template %+v for a name both DJs use, err = %v", got, err)
+	}
+	_, err = agreements.GetByID(ctxB, a.agreement.ID)
+	refused("read A's agreement", err, ErrAgreementInstanceNotFound)
+	_, err = agreements.Sign(ctxB, a.agreement.ID, SignAgreementRequest{SignerRole: "dj", SignedBy: "B", UpdatedAt: a.agreement.UpdatedAt})
+	refused("signed A's agreement", err, ErrAgreementInstanceNotFound)
+
+	// owner_id is not a foreign key, so B can store a document under the id of
+	// A's invoice. That must not replace A's document or block A's next one.
+	req := CreateDocumentRequest{OwnerType: DocumentOwnerInvoice, OwnerID: a.issued.ID, Kind: DocumentKindInvoicePDF, Filename: "b.pdf", MimeType: "application/pdf"}
+	if d, err := documents.CreateWithDetails(ctxB, req, CreateDocumentDetails{StorageKey: "isolation/b", SizeBytes: 1, ChecksumSHA256: "b"}); err != nil || d.Version != 1 {
+		t.Errorf("B's document = %+v, err = %v", d, err)
+	}
+	if d, err := documents.GetCurrentByKind(ctxA, DocumentOwnerInvoice, a.issued.ID, DocumentKindInvoicePDF); err != nil || d.ID != a.document.ID {
+		t.Errorf("A's current document = %+v, err = %v", d, err)
+	}
+
 	// Every table, below the repositories: A's rows are hidden from B, and B
 	// cannot hand a row to A.
 	for _, table := range financeTables {
@@ -182,9 +242,20 @@ func TestIntegration_FinanceIsIsolatedPerTenant(t *testing.T) {
 			b.tenant).Scan(&own, &foreign); err != nil || own == 0 || foreign != 0 {
 			t.Errorf("%s: B sees %d own and %d foreign rows, err = %v", table, own, foreign, err)
 		}
+		if table == "documents" {
+			continue // cannot be updated at all, see below
+		}
 		_, err := testPool.Exec(ctxB, `UPDATE `+table+` SET tenant_id = $1`, a.tenant)
 		wantPgError(t, table+": B gave a row to A", err, "42501", "")
 	}
+
+	const insertDocument = `INSERT INTO documents (tenant_id, owner_type, owner_id, storage_key, filename, mime_type, size_bytes, checksum_sha256)
+		VALUES ($1, 'other', $2, 'k', 'f', 'm', 1, 'x')`
+	_, err = testPool.Exec(ctxB, insertDocument, a.tenant, uuid.New())
+	wantPgError(t, "documents: B stored a row for A", err, "42501", "")
+	// Not even the table's owner can move a document to another tenant.
+	_, err = testDB.Exec(`UPDATE documents SET tenant_id = $1 WHERE id = $2`, b.tenant, a.document.ID)
+	wantPgError(t, "documents: moved to another tenant", err, "P0001", "")
 
 	if inv, _, err := invoices.GetByID(ctxA, a.issued.ID); err != nil || inv.Status != InvoiceStatusIssued || !inv.UpdatedAt.Equal(a.issued.UpdatedAt) {
 		t.Errorf("A's invoice changed: %+v, err = %v", inv, err)
@@ -213,6 +284,8 @@ func TestIntegration_FinanceRowsCannotPointAtAnotherTenant(t *testing.T) {
 		{"finance_entries_gig_id_fkey", "finance_entries", "gig_id", b.entry.ID, a.gig},
 		{"finance_entry_attachments_entry_id_fkey", "finance_entry_attachments", "entry_id", b.attachment.ID, a.entry.ID},
 		{"finance_entry_reconciliations_entry_id_fkey", "finance_entry_reconciliations", "entry_id", b.recon, a.entry.ID},
+		{"agreement_instances_template_id_fkey", "agreement_instances", "template_id", b.agreement.ID, a.template.ID},
+		{"agreement_instances_document_id_fkey", "agreement_instances", "document_id", b.agreement.ID, a.document.ID},
 	} {
 		_, err := testPool.Exec(ctxB, `UPDATE `+link.table+` SET `+link.column+` = $1 WHERE id = $2 OR $2 = '00000000-0000-0000-0000-000000000000'`,
 			link.target, link.row)
