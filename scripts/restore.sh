@@ -199,6 +199,11 @@ verify_stopped || fail "application stop did not quiesce every selected containe
 "${DC[@]}" exec -T "$DB_SERVICE" psql -X --no-password -U "$DB_USER" -d postgres -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE \"$DATABASE\" OWNER \"$DB_USER\";"
 
+# Roles are not in a dump, but its GRANTs name the app's role (ADR 0008). A new
+# database server does not have it yet, and one failed GRANT undoes the replay.
+"${DC[@]}" exec -T "$DB_SERVICE" psql -X --no-password -U "$DB_USER" -d postgres -v ON_ERROR_STOP=1 \
+  -c "DO \$\$ BEGIN CREATE ROLE klubhub_dj_app NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;"
+
 # ---- Replay the SQL dump, INSIDE a single transaction --------------------
 # -f - is required: psql -1 does not wrap plain stdin in a transaction.
 # ON_ERROR_STOP=1 + --single-transaction means a single bad statement rolls

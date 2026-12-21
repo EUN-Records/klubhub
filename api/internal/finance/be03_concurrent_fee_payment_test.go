@@ -142,7 +142,8 @@ func be03WaitForBlockedOnGig(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		rows, err := testPool.Query(context.Background(), `
+		// As the owner: the app role cannot see other sessions' queries.
+		rows, err := testDB.QueryContext(context.Background(), `
 			SELECT pid, wait_event, substring(query for 200), state
 			FROM pg_stat_activity
 			WHERE datname=current_database()

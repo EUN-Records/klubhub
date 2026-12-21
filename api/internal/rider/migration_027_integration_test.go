@@ -34,6 +34,10 @@ func TestIntegration_Migration027_RenamesExistingDuplicates(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Migrations run as the owner, not as the pool's app role.
+	if _, err := tx.Exec(ctx, `SET LOCAL ROLE NONE`); err != nil {
+		t.Fatal(err)
+	}
 	// Recreate the pre-027 state: no unique index, duplicates present.
 	if _, err := tx.Exec(ctx, `DROP INDEX rider_templates_name_unique`); err != nil {
 		t.Fatalf("drop index: %v", err)

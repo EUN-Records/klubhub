@@ -1,0 +1,65 @@
+# 0008 — DJ: tenant isolation set by the connection pool
+
+Status: Accepted (2026-12-21)
+
+## Context
+KlubHub DJ was built for one DJ per install. To serve many DJs from one app,
+each DJ becomes a tenant and no query may ever return another DJ's rows.
+Promoter does this with row level security and an explicit transaction per
+tenant (ADR 0006). DJ has 35 tables and about 40 files that query the pool
+directly; moving them all to that style is a rewrite.
+
+## Decision
+- One DJ is one tenant: a row in `tenants`. A self-hosted install has exactly
+  one, created by the migration, and it owns all existing data.
+- **The pool sets the tenant** (`platform/db`). Each time a connection is
+  acquired, it gets `app.tenant_id` from the request's context. Repositories do
+  not change. The tenant in the context comes only from the verified login,
+  never from client input.
+- Tenant tables have `tenant_id`, row level security and a `tenant_isolation`
+  policy on `current_setting('app.tenant_id')::uuid`. `tenant_id` defaults to
+  the same setting. Without a tenant both raise an error, as in ADR 0006.
+- **The pool runs as `klubhub_dj_app`** (`SET ROLE`), because row level security
+  does not apply to the shipped database user, a superuser. The role and its
+  grants are created after the migrations on every boot. Installs need no new
+  secret.
+- No `FORCE`, unlike ADR 0006: the app never runs as the table owner, and
+  `FORCE` makes `pg_dump` fail for an owner that is not a superuser.
+- Foreign keys between tenant tables include `tenant_id`, because foreign key
+  checks bypass row level security.
+- A single-tenant install falls back to its only tenant when the context has
+  none. The app refuses to start with more than one tenant until login exists.
+
+## Order of work
+1. Foundation, gigs and gig links (this change).
+2. The other tables, one area per change. Each needs an isolation test, and its
+   single-row and unique indexes become per tenant (EPK, billing profile,
+   invoice numbers, social accounts, template names).
+3. Object storage keys, encryption keys and background workers per tenant.
+4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
+   fallback and with a login role that is not a superuser.
+
+Until step 4 is done the app must not serve more than one DJ.
+
+## Consequences
+- A forgotten tenant fails loudly in shared mode. In a single-tenant install the
+  fallback hides it, so isolation tests use a pool without a fallback or two
+  tenants.
+- One extra round trip to Postgres per acquired connection.
+- The tenant is a session setting, so a transaction-mode pooler such as
+  PgBouncer cannot sit between the app and Postgres.
+- `SET ROLE` protects against forgotten filters, not against SQL injection,
+  which could reset the role. Step 4 closes that.
+- The database user must be able to create roles.
+- `./klubhub rollback` keeps working: the login user has the install's tenant as
+  its default, so an older version can still write.
+- Known code to change in step 2: `SELECT v.*` and `SELECT c.*` in the gig
+  repository, and the artwork fetch in the tracklist service, which uses
+  `context.Background()` and would lose its tenant.
+
+## Alternatives
+- Promoter's explicit transactions (ADR 0006): stricter, but every DJ
+  repository would be rewritten for the same guarantee in the database.
+- `WHERE tenant_id = ...` in each query: one missed filter leaks data.
+- One database per DJ: strong isolation, but an upgrade, a backup and a
+  connection pool for each DJ.
