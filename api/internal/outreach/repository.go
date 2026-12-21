@@ -422,7 +422,7 @@ func (r *Repository) AddSuppression(ctx context.Context, in *SuppressionCreate) 
 	err := r.pool.QueryRow(ctx, `
 		INSERT INTO outreach_suppressions (email, reason)
 		VALUES ($1, $2)
-		ON CONFLICT (email) DO NOTHING
+		ON CONFLICT DO NOTHING
 		RETURNING id, email, reason, created_at`,
 		in.Email, in.Reason,
 	).Scan(&s.ID, &s.Email, &s.Reason, &s.CreatedAt)
