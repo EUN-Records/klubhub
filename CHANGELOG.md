@@ -6,15 +6,63 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- Upgrade from `v1.4.0`. Migrations 042–045 run on start; after them,
+  `./klubhub rollback` to `v1.4.0` works, but going back to `v1.3.1` or older
+  breaks the gig list and adding do-not-contact entries.
+
+### Changed
+
+- Contacts, venues, invoices, payments, finance entries, the billing profile,
+  stored documents, sent emails, agreements and outreach now belong to a
+  tenant as well ([ADR 0008](docs/adr/0008-dj-tenant-isolation.md)). Each
+  tenant has its own series of invoice numbers and its own daily outreach
+  limit. An existing install's data goes to its only tenant; nothing changes
+  in use.
+
+## [1.4.0] - 2026-12-22
+
+### Upgrade notes
+
+- Migrations 036–039 (releases, deadlines, platform links, promo checklist)
+  and 041 (gigs belong to a tenant) run automatically on start. There is no
+  040. Promoter runs 00018–00020 (marketing, campaigns, campaign clicks).
+- The app now runs its queries as the `klubhub_dj_app` role, which it creates
+  on start. The database user must be allowed to create roles. The user that
+  `docker-compose.prod.yml` and the installer create already can.
+- Images moved to `ghcr.io/eun-records`. `docker-compose.prod.yml` and the
+  installer use it; if you set `IMAGE_REPOSITORY` to `ghcr.io/lithqube/...`,
+  change it. Tags up to `v1.3.1` stay at `ghcr.io/lithqube`.
+- Promoter campaign sends answer `422 marketing_not_permitted` until you set
+  `MARKETING_PROVIDER_PERMITS_MARKETING=true`. Set it only if your email
+  provider's terms allow marketing mail.
+- `./klubhub rollback` to `v1.3.1` keeps working with the migrated database.
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.4.0`.
+
+### Added
+
+- **Release Planner (Phase 6).** Plan releases with a status workflow,
+  deadlines that flag when overdue, links to each platform, and a promo
+  checklist that starts from a default template. A releases page lists them
+  with a timeline, and each release has a detail page.
+- **Promoter campaign email (preview, API only).** The Promoter API sends
+  campaigns only to contacts who consented, through SMTP or Plunk, from a send
+  queue. The Campaigns page does not use it yet. Mails carry
+  one-click unsubscribe headers (RFC 8058), bounces and complaints suppress the
+  address, link clicks are counted, and a checker reports the sending domain's
+  SPF, DKIM and DMARC.
+- Installer: `--name` runs several installs on one machine, each with its own
+  Compose projects. Without it nothing changes.
+
 ### Changed
 
 - Groundwork for one DJ app serving several DJs
-  ([ADR 0008](docs/adr/0008-dj-tenant-isolation.md)). Gigs, contacts,
-  venues, invoices, payments, finance entries, the billing profile, stored
-  documents, sent emails, agreements and outreach now belong to a tenant, and
-  the database hides other tenants' rows. Each tenant has its own series of
-  invoice numbers and its own daily outreach limit. An existing install gets
-  one tenant that owns all its data; nothing changes in use.
+  ([ADR 0008](docs/adr/0008-dj-tenant-isolation.md)). Gigs and their links now
+  belong to a tenant, and the database hides other tenants' rows. An existing
+  install gets one tenant that owns all its gigs; nothing changes in use.
+- The repository moved to `EUN-Records/klubhub`, and images publish to
+  `ghcr.io/eun-records`.
 
 ### Fixed
 
@@ -23,6 +71,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   Promoter image tag happened to be set. Otherwise Compose failed, the
   database looked stopped, and its files were copied while it was running,
   which may not restore. The backup now uses the saved tag and origin.
+- Promoter door scanner: when the camera failed late, it moved the focus away
+  from the control door staff were using.
 
 ### Security
 
