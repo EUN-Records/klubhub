@@ -10,9 +10,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Groundwork for one DJ app serving several DJs
   ([ADR 0008](docs/adr/0008-dj-tenant-isolation.md)). Gigs, contacts,
-  venues and their links now belong to a tenant, and the database hides other
-  tenants' rows. An existing install gets one tenant that owns all its data;
-  nothing changes in use.
+  venues, invoices, payments, finance entries and the billing profile now
+  belong to a tenant, and the database hides other tenants' rows. Each tenant
+  has its own series of invoice numbers. An existing install gets one tenant
+  that owns all its data; nothing changes in use.
 
 ### Fixed
 
