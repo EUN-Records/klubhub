@@ -6,7 +6,7 @@ The production deployment uses one app package, `ghcr.io/eun-records/klubhub-dj-
 
 The combined app image built from `apps/dj/Dockerfile` runs **Go + Nuxt/Node + Playwright under supervision**. It is not a distroless Go-only image serving a static Nuxt directory. Go owns the public listener on port 8080, serves API routes, and proxies frontend traffic to Nuxt on internal port 3000. That internal port is not published. `SERVE_FRONTEND=true` enables this production behavior; development uses an API-only image and host Nuxt instead.
 
-**Local changes are not a released image.** Fixes in this checkout require a new version publication before production operators can pull them. `docker-compose.prod.yml` defaults to `IMAGE_TAG=v1.3.1`, the first release tag published automatically when it was pushed (for `linux/amd64` and `linux/arm64`). The `v1.3.0` tag exists, but its images were never published: the Trivy gate failed on fixable base-image CVEs, which v1.3.1 patches. No `v1.2.0` image was published either, and building that tag now fails the same gate. The older `v1.0.1` default was never published (only `1.0.1`, no `v`, was) and predates the invoicing work; do not use it. Do not report a local build as a successful registry deployment.
+**Local changes are not a released image.** Fixes in this checkout require a new version publication before production operators can pull them. `docker-compose.prod.yml` defaults to `IMAGE_TAG=v1.4.0`, published for `linux/amd64` and `linux/arm64` when it was pushed. `v1.3.1` was the first release tag published that way; tags up to `v1.3.1` are at `ghcr.io/lithqube`, later ones at `ghcr.io/eun-records`. The `v1.3.0` tag exists, but its images were never published: the Trivy gate failed on fixable base-image CVEs, which v1.3.1 patches. No `v1.2.0` image was published either, and building that tag now fails the same gate. The older `v1.0.1` default was never published (only `1.0.1`, no `v`, was) and predates the invoicing work; do not use it. Do not report a local build as a successful registry deployment.
 
 ## Production image references
 
@@ -14,7 +14,7 @@ The combined app image built from `apps/dj/Dockerfile` runs **Go + Nuxt/Node + P
 |---|---|
 | `db` | `postgres:16-alpine` |
 | `storage` | `dxflrs/garage:v2.2.0` |
-| `app` (combined) | `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:-v1.3.1}` |
+| `app` (combined) | `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:-v1.4.0}` |
 
 The production Compose file is standalone and image-only. Do not merge it with the default development Compose file, which builds the API from local source. Override `IMAGE_REPOSITORY` only when intentionally using a different app registry package. There are no separate `/api` and `/frontend` production packages in this deployment contract.
 
