@@ -1,6 +1,6 @@
 # 0008 — DJ: tenant isolation set by the connection pool
 
-Status: Proposed (2026-12-21)
+Status: Accepted (2026-12-21)
 
 ## Context
 KlubHub DJ was built for one DJ per install. To serve many DJs from one app,
