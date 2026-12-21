@@ -25,7 +25,13 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 
 // LinkedVenues returns full live venue records from the existing join table.
 func (r *Repository) LinkedVenues(ctx context.Context, id uuid.UUID) ([]*venue.Venue, error) {
-	rows, err := r.pool.Query(ctx, `SELECT v.* FROM venues v JOIN gig_venues gv ON gv.venue_id = v.id WHERE gv.gig_id = $1 AND v.deleted_at IS NULL ORDER BY gv.is_primary DESC, v.name, v.id`, id)
+	rows, err := r.pool.Query(ctx, `
+		SELECT v.id, v.name, v.city, v.country, v.capacity, v.website,
+		       v.tech_contact_name, v.tech_contact_email, v.tech_contact_phone,
+		       v.notes, v.created_at, v.updated_at, v.deleted_at
+		FROM venues v JOIN gig_venues gv ON gv.venue_id = v.id
+		WHERE gv.gig_id = $1 AND v.deleted_at IS NULL
+		ORDER BY gv.is_primary DESC, v.name, v.id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +41,14 @@ func (r *Repository) LinkedVenues(ctx context.Context, id uuid.UUID) ([]*venue.V
 // LinkedContacts returns full live contact records, once per contact even if
 // the same contact has multiple roles on a gig.
 func (r *Repository) LinkedContacts(ctx context.Context, id uuid.UUID) ([]*contact.Contact, error) {
-	rows, err := r.pool.Query(ctx, `SELECT c.* FROM contacts c WHERE c.deleted_at IS NULL AND EXISTS (SELECT 1 FROM gig_contacts gc WHERE gc.contact_id = c.id AND gc.gig_id = $1) ORDER BY c.name, c.id`, id)
+	rows, err := r.pool.Query(ctx, `
+		SELECT c.id, c.name, c.company, c.email, c.phone, c.type, c.notes,
+		       c.address_line1, c.address_line2, c.city, c.region, c.postal_code, c.country,
+		       c.vat_id, c.tax_id, c.is_business,
+		       c.created_at, c.updated_at, c.deleted_at
+		FROM contacts c
+		WHERE c.deleted_at IS NULL AND EXISTS (SELECT 1 FROM gig_contacts gc WHERE gc.contact_id = c.id AND gc.gig_id = $1)
+		ORDER BY c.name, c.id`, id)
 	if err != nil {
 		return nil, err
 	}
