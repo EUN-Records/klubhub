@@ -31,10 +31,11 @@ directly; moving them all to that style is a rewrite.
   none. The app refuses to start with more than one tenant until login exists.
 
 ## Order of work
-1. Foundation, gigs and gig links (this change).
+1. Foundation, gigs and gig links (migration 041).
 2. The other tables, one area per change. Each needs an isolation test, and its
    single-row and unique indexes become per tenant (EPK, billing profile,
-   invoice numbers, social accounts, template names).
+   invoice numbers, social accounts, template names). Done: contacts and venues
+   (migration 042).
 3. Object storage keys, encryption keys and background workers per tenant.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
    fallback and with a login role that is not a superuser.
@@ -53,9 +54,12 @@ Until step 4 is done the app must not serve more than one DJ.
 - The database user must be able to create roles.
 - `./klubhub rollback` keeps working: the login user has the install's tenant as
   its default, so an older version can still write.
-- Known code to change in step 2: `SELECT v.*` and `SELECT c.*` in the gig
-  repository, and the artwork fetch in the tracklist service, which uses
-  `context.Background()` and would lose its tenant.
+- An older version that reads a table with `SELECT *` breaks when that table
+  gains `tenant_id`. The gig repository did this for contacts and venues, so
+  the release before migration 042 must already name the columns. Rolling back
+  past that release makes the gig list fail; no data is lost.
+- Known code to change in step 2: the artwork fetch in the tracklist service,
+  which uses `context.Background()` and would lose its tenant.
 
 ## Alternatives
 - Promoter's explicit transactions (ADR 0006): stricter, but every DJ

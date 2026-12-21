@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	appdb "github.com/klubhub/dj/api/internal/platform/db"
 	"github.com/klubhub/dj/api/internal/platform/migrations"
 	"github.com/klubhub/dj/api/internal/venue"
 )
@@ -54,7 +55,7 @@ func TestMain(m *testing.M) {
 		panic("failed to run migrations: " + err.Error())
 	}
 
-	testPool, err = pgxpool.New(ctx, connStr)
+	testPool, err = appdb.NewPool(ctx, connStr)
 	if err != nil {
 		panic("failed to create pgxpool: " + err.Error())
 	}
