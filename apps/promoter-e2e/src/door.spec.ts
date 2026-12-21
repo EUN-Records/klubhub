@@ -115,6 +115,13 @@ test.describe('offline door (mock API)', () => {
   });
 
   test('a refunded ticket is blocked, and a manager PIN adds a guest at the door', async ({ page }) => {
+    // The camera is denied only when the test says so, as when staff answer the browser's question late.
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => new Promise((_, reject) => {
+        window.addEventListener('deny-camera', () => reject(new DOMException('denied', 'NotAllowedError')), { once: true });
+      });
+    });
+    const denyCamera = () => page.evaluate(() => window.dispatchEvent(new Event('deny-camera')));
     const t = tag();
     const { staffPin, managerPin } = await prepare(page, t);
     await openDoor(page, staffPin);
@@ -131,6 +138,10 @@ test.describe('offline door (mock API)', () => {
     // Typed QR code in STANDARD mode opens the card.
     await page.getByRole('button', { name: 'Scan a QR code' }).click();
     const scanner = page.getByRole('dialog');
+    // Without a camera the code field takes focus.
+    await expect(scanner.getByRole('button', { name: 'Close scanner' })).toBeFocused();
+    await denyCamera();
+    await expect(scanner.getByLabel('OR TYPE THE CODE')).toBeFocused();
     await scanner.getByLabel('OR TYPE THE CODE').fill('DICE-0003');
     await scanner.getByRole('button', { name: 'CHECK' }).click();
     await expect(page.getByRole('article', { name: 'Theo Brandt' })).toBeVisible();
@@ -150,6 +161,10 @@ test.describe('offline door (mock API)', () => {
     await scan.getByRole('radio', { name: 'STANDARD' }).focus();
     await page.keyboard.press('ArrowRight');
     await expect(scan.getByRole('radio', { name: 'EXPRESS' })).toHaveAttribute('aria-checked', 'true');
+    await expect(scan.getByRole('radio', { name: 'EXPRESS' })).toBeFocused();
+    // Losing the camera now must not pull focus away from the mode.
+    await denyCamera();
+    await expect(scan.getByRole('alert')).toContainText('No camera');
     await expect(scan.getByRole('radio', { name: 'EXPRESS' })).toBeFocused();
     await scan.getByLabel('OR TYPE THE CODE').fill('NOPE-0001');
     await scan.getByRole('button', { name: 'CHECK' }).click();

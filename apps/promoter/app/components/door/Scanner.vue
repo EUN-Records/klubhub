@@ -68,7 +68,11 @@ function noCamera(msg: string) {
   stop()
   status.value = 'nocamera'
   cameraError.value = msg
-  nextTick(() => codeInput.value?.focus())
+  // The camera can fail late: leave the focus alone once staff have moved it.
+  nextTick(() => {
+    const at = document.activeElement
+    if (at === closeButton.value || !scanner.value?.contains(at)) codeInput.value?.focus()
+  })
 }
 
 function found(raw: string) {
