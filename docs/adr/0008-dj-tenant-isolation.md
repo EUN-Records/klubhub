@@ -36,7 +36,8 @@ directly; moving them all to that style is a rewrite.
    single-row and unique indexes become per tenant (EPK, billing profile,
    invoice numbers, social accounts, template names). Done: contacts and venues
    (migration 042); billing profile, invoices, payments and finance entries
-   (043); stored documents, sent emails and agreements (044).
+   (043); stored documents, sent emails and agreements (044); outreach slots,
+   templates, sent log and suppressions (045).
 3. Object storage keys, encryption keys and background workers per tenant.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
    fallback and with a login role that is not a superuser.
@@ -59,6 +60,11 @@ Until step 4 is done the app must not serve more than one DJ.
   gains `tenant_id`. The gig repository did this for contacts and venues, so
   the release before migration 042 must already name the columns. Rolling back
   past that release makes the gig list fail; no data is lost.
+- An older version whose `ON CONFLICT (column)` names a unique key that now
+  includes `tenant_id` fails on that insert. Outreach suppressions did this, so
+  the release before migration 045 must already use `ON CONFLICT DO NOTHING`.
+  Rolling back past that release makes adding a suppression fail; existing ones
+  still apply. EPK, social and release tables have the same pattern.
 - Known code to change in step 2: the artwork fetch in the tracklist service,
   which uses `context.Background()` and would lose its tenant.
 
