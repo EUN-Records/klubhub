@@ -93,7 +93,6 @@ jobs:
         env:
           NUXT_PUBLIC_API_BASE: http://api:8080
       - run: pnpm nx test @dev/dj
-      # apps/dj-e2e's webServer re-invokes `nx run @dev/dj:serve-static`
-      # itself (nx's dependsOn already starts one), which races a separate
-      # @dev/ui:build-static inference and is flaky today independent of
-      # this workflow — not wired in as a gate yet. Tracked as a follow-up.
+      # Builds and serves the app itself; the specs mock the API.
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm nx e2e @dev/dj-e2e

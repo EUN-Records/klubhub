@@ -20,6 +20,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   tenant has its own series of invoice numbers and its own daily outreach
   limit. An existing install's data goes to its only tenant; nothing changes
   in use.
+- CI runs the KlubHub DJ browser tests. They build the app once instead of
+  three times at the same moment, which is what made them fail at random.
 
 ### Fixed
 

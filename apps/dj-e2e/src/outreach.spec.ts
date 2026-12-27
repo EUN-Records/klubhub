@@ -132,7 +132,7 @@ test.describe('outreach page', () => {
     const date = '2027-06-12'
 
     await page.goto('/outreach')
-    await expect(page).toHaveTitle('Outreach — KlubHub DJ')
+    await expect(page).toHaveTitle('Outreach: KlubHub DJ')
     await expect(page.locator('.page-title')).toHaveText('OUTREACH')
 
     // AVAILABILITY: the seeded slot renders; add a new one.

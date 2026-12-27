@@ -26,7 +26,7 @@ test.describe('gigs page', () => {
 
     await page.goto('/gigs')
 
-    await expect(page).toHaveTitle('Gigs — KlubHub DJ')
+    await expect(page).toHaveTitle('Gigs: KlubHub DJ')
     const rows = page.locator('.gig-list-row')
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(0)).toContainText('Berghain')

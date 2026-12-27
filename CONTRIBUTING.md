@@ -67,7 +67,7 @@ The `@dev/dj` typecheck target currently prints a disabled notice. Its exit stat
    pnpm nx lint <project>
    pnpm nx typecheck <project>
    pnpm nx run-many -t test
-   pnpm nx e2e dj-e2e   # requires full Docker stack
+   pnpm nx e2e dj-e2e   # needs Chromium: pnpm exec playwright install chromium
    ```
 4. **Open a Pull Request** using the [PR template](./.github/PULL_REQUEST_TEMPLATE.md).
    Link any related issue and fill in the "How to test" section.

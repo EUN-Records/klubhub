@@ -40,10 +40,13 @@
         "cwd": "."
       }
     },
+    "build-static": {
+      "dependsOn": []
+    },
     "serve-static": {
       "executor": "@nx/web:file-server",
+      "dependsOn": ["build-static"],
       "options": {
-        "buildTarget": "build-static",
         "staticFilePath": "apps/dj/.output/public",
         "port": 4200,
         "spa": false
