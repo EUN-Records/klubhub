@@ -21,6 +21,17 @@ project adheres to [Semantic Versioning](https://semver.org/).
   limit. An existing install's data goes to its only tenant; nothing changes
   in use.
 
+### Fixed
+
+- Social: DISCONNECT asks first and says how many scheduled posts would become
+  drafts. The queue then shows them as drafts without a reload.
+- Gigs: AVG FEE and YTD EARNED show one amount per currency instead of adding
+  different currencies together as euros.
+- Gigs: closing a gig form with unsaved changes asks before discarding them.
+  Escape in the venue or contact list closes only that list.
+- Riders: past gigs are listed even when there are upcoming ones, failed loads
+  are reported, and RETRY works.
+
 ## [1.4.0] - 2026-12-22
 
 ### Upgrade notes

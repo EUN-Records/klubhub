@@ -84,15 +84,15 @@ describe('useGigStore', () => {
         makeGig({ id: 'c', status: 'played', date: `${year - 1}-06-01`, fee_amount: 9999 }),
         makeGig({ id: 'd', status: 'confirmed', date: `${year}-06-01`, fee_amount: 9999 }),
       ];
-      expect(store.ytdEarned).toBe(1500);
+      expect(store.ytdEarned).toEqual([{ currency: 'EUR', minor: 150000, count: 2 }]);
     });
 
-    it('ytdEarned is 0 when no played gigs exist', () => {
+    it('ytdEarned is empty when no played gigs exist', () => {
       const store = setup();
-      expect(store.ytdEarned).toBe(0);
+      expect(store.ytdEarned).toEqual([]);
     });
 
-    it('avgFee averages fees of played gigs, rounded', () => {
+    it('avgFee averages fees of played gigs, rounded to a cent', () => {
       const store = setup();
       store.gigs = [
         makeGig({ id: 'a', status: 'played', fee_amount: 1000 }),
@@ -100,12 +100,25 @@ describe('useGigStore', () => {
         makeGig({ id: 'c', status: 'played', fee_amount: 501 }),
         makeGig({ id: 'd', status: 'confirmed', fee_amount: 9999 }),
       ];
-      expect(store.avgFee).toBe(Math.round(2001 / 3));
+      expect(store.avgFee).toEqual([{ currency: 'EUR', minor: 66700, count: 3 }]);
     });
 
-    it('avgFee is 0 when no played gigs exist', () => {
+    it('never adds fees in different currencies', () => {
       const store = setup();
-      expect(store.avgFee).toBe(0);
+      const date = `${new Date().getFullYear()}-03-01`;
+      store.gigs = [
+        makeGig({ id: 'a', status: 'played', date, fee_amount: 1000, fee_currency: 'EUR' }),
+        makeGig({ id: 'b', status: 'played', date, fee_amount: 500, fee_currency: 'USD' }),
+        makeGig({ id: 'c', status: 'played', date, fee_amount: 250, fee_currency: 'USD' }),
+        makeGig({ id: 'd', status: 'played', date, fee_amount: 0, fee_currency: 'GBP' }),
+      ];
+      expect(store.ytdEarned.map((t) => [t.currency, t.minor])).toEqual([['EUR', 100000], ['USD', 75000]]);
+      expect(store.avgFee.map((t) => [t.currency, t.minor])).toEqual([['EUR', 100000], ['USD', 37500]]);
+    });
+
+    it('avgFee is empty when no played gigs exist', () => {
+      const store = setup();
+      expect(store.avgFee).toEqual([]);
     });
   });
 

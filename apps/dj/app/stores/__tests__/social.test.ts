@@ -519,16 +519,17 @@ describe('useSocialStore', () => {
   });
 
   describe('disconnectAccount()', () => {
-    it('DELETEs the account and clears it from the store', async () => {
+    it('DELETEs the account, clears it from the store and reloads the posts', async () => {
       const store = useSocialStore();
       store.account = mockAccount;
-      const mockFetch = vi.fn().mockResolvedValue(undefined);
+      const mockFetch = vi.fn().mockResolvedValue({ data: [] });
       // @ts-expect-error - mocking global $fetch
       global.$fetch = mockFetch;
 
       await store.disconnectAccount('acc-1');
 
       expect(mockFetch).toHaveBeenCalledWith('/api/v1/social/accounts/acc-1', { method: 'DELETE' });
+      expect(mockFetch).toHaveBeenLastCalledWith('/api/v1/social/posts');
       expect(store.account).toBeNull();
     });
 
