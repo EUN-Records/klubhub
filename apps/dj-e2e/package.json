@@ -5,6 +5,11 @@
   "nx": {
     "implicitDependencies": [
       "@dev/dj"
-    ]
+    ],
+    "targets": {
+      "e2e": {
+        "dependsOn": []
+      }
+    }
   }
 }

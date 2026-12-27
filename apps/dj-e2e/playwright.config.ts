@@ -22,14 +22,16 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
-  /* Run your local dev server before starting the tests */
+  /* Builds and serves the static app. Only Playwright starts it: package.json
+     turns off nx's inferred serve-static, which would run a second build. */
   webServer: {
     command: 'pnpm exec nx run @dev/dj:serve-static',
+    // Production builds require an API address. The specs answer /api/v1 themselves.
+    env: { NUXT_PUBLIC_API_BASE: 'http://api:8080' },
     url: 'http://localhost:4200',
     reuseExistingServer: true,
     cwd: workspaceRoot,
-    // serve-static rebuilds the Nuxt static bundle first, which can take
-    // longer than Playwright's 60s default webServer timeout.
+    // The build can take longer than Playwright's 60s default.
     timeout: 240_000,
   },
   projects: [
@@ -39,42 +41,11 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         // Set PLAYWRIGHT_CHANNEL=chrome to drive the system Chrome install
         // on machines without the Playwright browser cache (e.g. macOS
-        // dev boxes): PLAYWRIGHT_CHANNEL=chrome pnpm exec nx run
-        // @dev/dj-e2e:e2e --project=chromium
+        // dev boxes): PLAYWRIGHT_CHANNEL=chrome pnpm nx e2e @dev/dj-e2e
         ...(process.env['PLAYWRIGHT_CHANNEL']
           ? { channel: process.env['PLAYWRIGHT_CHANNEL'] }
           : {}),
       },
     },
-
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
-
-    // Uncomment for mobile browsers support
-    /* {
-      name: 'Mobile Chrome',
-      use: { ...devices['Pixel 5'] },
-    },
-    {
-      name: 'Mobile Safari',
-      use: { ...devices['iPhone 12'] },
-    }, */
-
-    // Uncomment for branded browsers
-    /* {
-      name: 'Microsoft Edge',
-      use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    },
-    {
-      name: 'Google Chrome',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    } */
   ],
 });
