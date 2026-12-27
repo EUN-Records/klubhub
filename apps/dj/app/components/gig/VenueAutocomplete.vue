@@ -91,6 +91,7 @@ function onKeydown(e: KeyboardEvent) {
     e.preventDefault()
     selectVenue(results.value[highlightedIndex.value])
   } else if (e.key === 'Escape') {
+    e.stopPropagation() // closes the list, not the form around it
     isOpen.value = false
   }
 }

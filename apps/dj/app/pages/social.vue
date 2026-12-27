@@ -51,6 +51,15 @@ function handleQuickExport() {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+async function handleDisconnect() {
+  const current = account.value
+  if (!current) return
+  const queued = posts.value.filter(p => p.status === 'scheduled' && p.accountId === current.id).length
+  const what = queued ? `${queued} scheduled post${queued === 1 ? '' : 's'}` : 'Any scheduled posts'
+  if (!window.confirm(`Disconnect @${current.accountName}? ${what} will become drafts and won't be published. Drafts can't be rescheduled, so you would have to create them again.`)) return
+  await store.disconnectAccount(current.id)
+}
+
 async function handleAuthorize() {
   const url = await store.initiateOAuth()
   if (url) {
@@ -65,7 +74,7 @@ async function handleAuthorize() {
     <!-- Page header — HUD design spec -->
     <SocialPageHeader
       :account="account"
-      @disconnect="() => account && store.disconnectAccount(account!.id)"
+      @disconnect="handleDisconnect"
       @new-post="handleAddToQueue"
     />
 

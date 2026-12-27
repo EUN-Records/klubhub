@@ -47,6 +47,7 @@ export function registerSocial(r: DemoRouter): void {
   r.on('DELETE', '/api/v1/social/accounts/:id', (req, c) => {
     if (!c.state.account || c.state.account.id !== req.params.id) return notFound('account not found')
     c.state.account = null
+    for (const post of c.state.posts) if (post.status === 'scheduled') post.status = 'draft'
     return noContent()
   })
 

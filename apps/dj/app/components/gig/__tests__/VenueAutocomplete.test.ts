@@ -176,8 +176,11 @@ describe('VenueAutocomplete', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('AS TYPED')
 
+    const outside = vi.fn()
+    wrapper.element.addEventListener('keydown', outside)
     await input.trigger('keydown', { key: 'Escape' })
     expect(wrapper.text()).not.toContain('AS TYPED')
+    expect(outside).not.toHaveBeenCalled() // the form around it stays open
 
     // reopen, then click outside (pointerdown arms onClickOutside, click fires it)
     await input.setValue('berg')

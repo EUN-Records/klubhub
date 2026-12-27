@@ -118,8 +118,11 @@ describe('ContactAutocomplete', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
     expect(wrapper.text()).toContain('CREATE NEW CONTACT')
+    const outside = vi.fn()
+    wrapper.element.addEventListener('keydown', outside)
     await input.trigger('keydown', { key: 'Escape' })
     expect(wrapper.text()).not.toContain('CREATE NEW CONTACT')
+    expect(outside).not.toHaveBeenCalled() // the form around it stays open
   })
 
   it('updates the query when the model value changes', async () => {

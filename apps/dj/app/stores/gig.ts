@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Gig, GigCreate, GigUpdate, GigFilter } from '../types/gig'
 import { GigConflictError } from '../types/gig'
+import { gigFeeMinor } from '../utils/invoiceGigChoices'
 
 // Group B.4 (v1-connect-product) standardized gig list/get/create/update
 // responses on the `{ data }` envelope used by the social & finance
@@ -23,9 +24,23 @@ function unwrapList<T>(result: T[] | { data: T[] | null } | null | undefined): T
   return Array.isArray(inner) ? inner : []
 }
 
-// fee_amount is a decimal on the API and arrives as a string ("1500").
-function feeOf(g: Gig): number {
-  return Number(g.fee_amount) || 0
+export interface FeeTotal {
+  currency: string
+  minor: number
+  count: number
+}
+
+// Fees in different currencies are never added together.
+function feeTotals(rows: Gig[]): FeeTotal[] {
+  const totals = new Map<string, FeeTotal>()
+  for (const g of rows) {
+    const currency = g.fee_currency || 'EUR'
+    const total = totals.get(currency) ?? { currency, minor: 0, count: 0 }
+    total.minor += gigFeeMinor(g)
+    total.count++
+    totals.set(currency, total)
+  }
+  return [...totals.values()].filter(t => t.minor > 0)
 }
 
 export const useGigStore = defineStore('gig', () => {
@@ -72,20 +87,12 @@ export const useGigStore = defineStore('gig', () => {
   )
 
   const currentYear = new Date().getFullYear()
-  const ytdEarned = computed(() => {
-    const playedGigs = gigs.value.filter(
-      (g) => g.status === 'played' && new Date(g.date).getFullYear() === currentYear
-    )
-    if (playedGigs.length === 0) return 0
-    return playedGigs.reduce((sum, g) => sum + feeOf(g), 0)
-  })
+  const ytdEarned = computed(() => feeTotals(gigs.value.filter(
+    (g) => g.status === 'played' && new Date(g.date).getFullYear() === currentYear
+  )))
 
-  const avgFee = computed(() => {
-    const playedGigs = gigs.value.filter((g) => g.status === 'played')
-    if (playedGigs.length === 0) return 0
-    const total = playedGigs.reduce((sum, g) => sum + feeOf(g), 0)
-    return Math.round(total / playedGigs.length)
-  })
+  const avgFee = computed(() => feeTotals(gigs.value.filter((g) => g.status === 'played'))
+    .map((t) => ({ ...t, minor: Math.round(t.minor / t.count) })))
 
   // Both list consumers share record generations, including retained deletion
   // tombstones. Capture at request start, not by comparing cache values (ABA).

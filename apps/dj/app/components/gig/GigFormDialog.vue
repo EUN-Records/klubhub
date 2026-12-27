@@ -145,16 +145,14 @@ watch(() => [props.open, props.gig?.id] as const, ([isOpen, id]) => {
 
 function createGigInvoice() {
   const id = props.gig?.id
-  if (!id) return
-  close()
+  if (!id || !close()) return
   invoiceStore.openCreate(id)
   void navigateTo('/finance') // the draft form is inline on the finance page
 }
 
 function viewGigInvoice() {
   const inv = gigInvoice.value
-  if (!inv) return
-  close()
+  if (!inv || !close()) return
   void invoiceStore.openDetail(inv.id)
 }
 
@@ -192,6 +190,7 @@ function onDialogEscape(event: KeyboardEvent): void {
 }
 const isSaving = ref(false)
 const saveError = ref<string | null>(null)
+let savedForm = ''
 const editSnapshot = ref<Gig | null>(null)
 const hasConflict = ref(false)
 const isReloading = ref(false)
@@ -248,6 +247,7 @@ function initForm(source: Gig | null = props.gig) {
     form.status = 'inquiry'
     form.payment_status = 'unpaid'
   }
+  savedForm = JSON.stringify(form)
 }
 
 // A gig ID is not a dialog session: closing/reopening the same gig also
@@ -427,9 +427,13 @@ async function doSave() {
   }
 }
 
-function close() {
+/** Closes the form, unless the user keeps unsaved changes. Returns whether it closed. */
+function close(): boolean {
+  const unsaved = !isSaving.value && JSON.stringify(form) !== savedForm
+  if (unsaved && !window.confirm('Discard your unsaved changes to this gig?')) return false
   invalidateSession()
   emit('update:open', false)
+  return true
 }
 </script>
 

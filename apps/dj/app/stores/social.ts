@@ -224,6 +224,8 @@ export const useSocialStore = defineStore('social', () => {
     try {
       await $fetch(`/api/v1/social/accounts/${id}`, { method: 'DELETE' });
       account.value = null;
+      // The server turned this account's scheduled posts into drafts.
+      await loadPosts();
     } catch (e) {
       useUiStore().showError(String(e));
     }

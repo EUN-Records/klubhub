@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { TrendingUp, AlertCircle, Loader } from 'lucide-vue-next'
-import { useGigStore } from '../../stores/gig'
+import { useGigStore, type FeeTotal } from '../../stores/gig'
+import { formatMinor } from '../../utils/money'
 import { storeToRefs } from 'pinia'
 
 const gigStore = useGigStore()
 const { upcomingGigs, ytdEarned, avgFee, gigs, loading, loaded, error } = storeToRefs(gigStore)
 
-function formatCurrency(value: number): string {
-  if (value === 0) return '—'
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'EUR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value)
-}
+const fees = (totals: FeeTotal[]) => totals.length ? totals.map(t => formatMinor(t.minor, t.currency)) : ['—']
 </script>
 
 <template>
@@ -35,7 +28,7 @@ function formatCurrency(value: number): string {
       <div
         style="font-family:var(--font-command);font-size:22px;font-weight:700;color:var(--color-on-surface);letter-spacing:-.02em;"
       >
-        {{ formatCurrency(avgFee) }}
+        <div v-for="fee in fees(avgFee)" :key="fee">{{ fee }}</div>
       </div>
     </div>
     <div class="glass" style="padding:12px 14px;">
@@ -48,7 +41,7 @@ function formatCurrency(value: number): string {
       <div
         style="font-family:var(--font-command);font-size:18px;font-weight:700;color:var(--color-on-surface);letter-spacing:-.02em;"
       >
-        {{ formatCurrency(ytdEarned) }}
+        <div v-for="fee in fees(ytdEarned)" :key="fee">{{ fee }}</div>
       </div>
     </div>
   </div>
