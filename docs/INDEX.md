@@ -9,6 +9,7 @@ matches your role.
 | Doc | Why read it |
 |-----|-------------|
 | [`SELF-HOSTING.md`](./SELF-HOSTING.md) | End-to-end local install with the production compose file, reverse-proxy examples (Caddy / nginx), backup schedule, restore runbook, upgrade procedure |
+| [`DOOR.md`](./DOOR.md) | For promoters: set up door phones with a code, install the door app, PINs, and what to do with a lost phone |
 | [`PRODUCTION.md`](./PRODUCTION.md) | Operator runbook focused on agents (verify, upgrade, rotate, troubleshoot) with a short "For humans" section for the small set of decisions only a human can make |
 | [`CONFIGURATION.md`](./CONFIGURATION.md) | Every env var, type, default, and example. Required vs. optional. |
 | [`EDITIONS.md`](./EDITIONS.md) | Open-source, licensed, and SaaS editions; which features are licensed and the flags that switch them on (e.g. Resident Advisor import) |

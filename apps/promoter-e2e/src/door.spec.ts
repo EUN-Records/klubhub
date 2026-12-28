@@ -34,6 +34,7 @@ async function enterPin(page: Page, pin: string) {
   for (const [i, d] of [...pin].entries()) {
     await pad.getByRole('button', { name: d, exact: true }).click();
     if (i < 5) await expect(pad.getByRole('status')).toHaveAttribute('aria-label', `${i + 1} of 6 digits entered`);
+    if (pin[i + 1] === d) await page.waitForTimeout(170); // slower than a bounce, which counts once
   }
 }
 
@@ -92,6 +93,7 @@ test.describe('offline door (mock API)', () => {
     await results.getByRole('button').first().click();
     await expect(card.getByTestId('door-heads')).toHaveText('IN 0 OF 3 · 3 REMAINING');
     await card.getByRole('button', { name: 'One fewer' }).click();
+    await page.waitForTimeout(170); // slower than a bounce, which counts once
     await card.getByRole('button', { name: 'One fewer' }).click();
     await card.getByTestId('door-admit').click();
     await expect(page.getByTestId('door-sync')).toContainText('OFFLINE · 1 QUEUED');
@@ -152,7 +154,7 @@ test.describe('offline door (mock API)', () => {
     await page.getByRole('dialog').getByLabel('OR TYPE THE CODE').fill('NOPE-0000');
     await page.getByRole('dialog').getByRole('button', { name: 'CHECK' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Code not found — search the name.')).toBeVisible();
+    await expect(page.getByText('Code not found. Search the name.')).toBeVisible();
     await expect(search).toBeFocused();
 
     // EXPRESS keeps the scanner open between codes and shows each result over the camera.
@@ -193,6 +195,7 @@ test.describe('offline door (mock API)', () => {
     await sheet.getByRole('button', { name: 'ADD & ADMIT 2 NOW' }).click();
     await expect(sheet.getByRole('alert')).toHaveText('Wrong manager PIN. Ask the manager on shift.');
     await sheet.getByLabel('MANAGER PIN').fill(managerPin);
+    await page.waitForTimeout(170); // slower than a bounce, which counts once
     await sheet.getByRole('button', { name: 'ADD & ADMIT 2 NOW' }).click();
     await expect(sheet).toHaveCount(0);
     await expect(page.getByTestId('door-toast')).toContainText(`Ola Door ${t} ADDED · 2 IN`);
@@ -261,7 +264,85 @@ test.describe('offline door (mock API)', () => {
     expect(await page.evaluate(() => localStorage.getItem('klubhub-door-device'))).toBeNull();
     await page.reload();
     await hydrated(page);
-    await expect(page.getByRole('heading', { name: 'THIS BROWSER IS NOT A DOOR DEVICE YET' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'SET UP THIS PHONE' })).toBeVisible();
+  });
+
+  test('a phone that never signed in is set up with a code, once, and checks a guest in offline', async ({ page, browser, baseURL }) => {
+    const t = tag();
+    page.on('dialog', d => void d.accept());
+    expect((await page.request.post('/api/v1/events/e-klubnacht/guests', {
+      headers: CSRF, data: { list_id: 'gl-comp', allocation_id: null, source: 'manual', guests: [{ name: `Pia Paired ${t}`, plus_n: 0, status: 'going' }] },
+    })).status()).toBe(201);
+    await page.goto('/events/e-klubnacht/door');
+    await hydrated(page);
+    const add = page.getByTestId('door-add-phone');
+    // The dev server runs on localhost, which a real phone cannot open.
+    await expect(add.getByTestId('door-address-problem')).toContainText("Phones can't open this address");
+    await add.getByLabel('PHONE NAME').fill(`Phone ${t}`);
+    await add.getByRole('button', { name: 'SHOW SETUP CODE' }).click();
+    await expect(add.getByRole('img', { name: `QR code that sets up Phone ${t}` })).toBeVisible();
+    const code = (await add.getByTestId('door-pair-code').textContent() ?? '').trim();
+    expect(code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+
+    const ctx = await browser.newContext({ baseURL });
+    const phone = await ctx.newPage();
+    await phone.goto(`/door#pair=${code}`);
+    await hydrated(phone);
+    await expect(phone.getByLabel('SETUP CODE')).toHaveValue(code);
+    expect(phone.url()).not.toContain(code);
+    await phone.getByRole('button', { name: 'SET UP THIS PHONE' }).click();
+    await expect(phone.getByRole('heading', { name: 'Klubnacht 03', level: 1 })).toBeVisible();
+    await expect(add.getByRole('status')).toContainText(`Phone ${t} is set up`, { timeout: 15_000 });
+
+    await enterPin(phone, '135790');
+    const search = phone.getByLabel('Search guests and tickets');
+    await expect(search).toBeVisible();
+    await ctx.setOffline(true);
+    await search.fill(`paired ${t}`);
+    await phone.getByRole('list', { name: 'Search results' }).getByRole('button').first().click();
+    await phone.getByTestId('door-admit').click();
+    await expect(phone.getByTestId('door-toast')).toContainText(`Pia Paired ${t} · 1 IN`);
+    await expect(phone.getByTestId('door-sync')).toContainText('OFFLINE · 1 QUEUED');
+
+    // A second phone cannot use the same code.
+    const other = await (await browser.newContext({ baseURL })).newPage();
+    await other.goto(`/door#pair=${code}`);
+    await hydrated(other);
+    await other.getByRole('button', { name: 'SET UP THIS PHONE' }).click();
+    await expect(other.getByRole('alert')).toContainText('already used');
+    await other.context().close();
+    await ctx.close();
+  });
+
+  test('an iPhone is told to add the app first, then types the code inside it', async ({ page, browser, baseURL }) => {
+    const made = await page.request.post('/api/v1/door/pairings', { headers: CSRF, data: { label: `iPhone ${tag()}`, event_id: 'e-klubnacht' } });
+    const { code } = await made.json() as { code: string };
+    const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+    const safari = await (await browser.newContext({ baseURL, userAgent })).newPage();
+    await safari.goto(`/door#pair=${code}`);
+    await hydrated(safari);
+    await expect(safari.getByTestId('door-setup')).toContainText('Add to Home Screen');
+    await expect(safari.getByTestId('door-setup')).toContainText(code);
+    await safari.context().close();
+
+    // The home-screen app starts empty: it shares no storage with Safari.
+    const ctx = await browser.newContext({ baseURL, userAgent });
+    await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const app = await ctx.newPage();
+    await app.goto('/door');
+    await hydrated(app);
+    await expect(app.getByTestId('door-install')).toHaveCount(0);
+    await app.getByLabel('SETUP CODE').fill(code.toLowerCase().replace('-', ' '));
+    await app.getByRole('button', { name: 'SET UP THIS PHONE' }).click();
+    await expect(app.getByRole('group', { name: 'DOOR PIN' })).toBeVisible();
+
+    // The next night: the same app takes another code, or keeps what it has.
+    await app.getByRole('button', { name: 'ENTER A NEW SETUP CODE' }).click();
+    await expect(app.getByTestId('door-setup')).toContainText('The new setup replaces it');
+    await expect(app.getByLabel('SETUP CODE')).toHaveValue('');
+    await app.getByRole('button', { name: /^KEEP IPHONE/ }).click();
+    await expect(app.getByRole('group', { name: 'DOOR PIN' })).toBeVisible();
+    await ctx.close();
   });
 
   test('LOG OUT asks first, and a locked or expired PIN says so', async ({ page }) => {
@@ -282,6 +363,7 @@ test.describe('offline door (mock API)', () => {
     await expect(page.getByLabel('Search guests and tickets')).toBeVisible(); // dismissed: still open
 
     accept = true;
+    await page.waitForTimeout(170); // slower than a bounce, which counts once
     await page.getByRole('button', { name: 'LOG OUT' }).click();
     await expect(page.getByRole('group', { name: 'DOOR PIN' })).toBeVisible();
 

@@ -1,0 +1,24 @@
+meta {
+  name: A used setup code is refused
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v1/door/pair
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  { "code": "{{pairingCode}}" }
+}
+
+assert {
+  res.status: eq 400
+  res.body.error: eq invalid_link
+}

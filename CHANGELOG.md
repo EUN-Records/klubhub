@@ -20,6 +20,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Gigs: CALENDAR LINK copies a full or a busy-only calendar link. NEW LINK
   replaces both, and older links stop working.
+- Promoter door: ADD A DOOR PHONE shows a QR code that sets up a phone without
+  signing in on it. The code works once, for 10 minutes. The door app has a
+  proper icon and shows how to add it to the home screen
+  ([guide](docs/DOOR.md)). Promoter runs migration 00021.
+- Promoter door: works with gloves and cold hands. Bigger buttons and text, a
+  shaky double tap counts once, UNDO no longer moves the buttons, the INSIDE
+  count stays in view while scrolling, and the screen stays on where the phone
+  allows it.
 
 ### Changed
 

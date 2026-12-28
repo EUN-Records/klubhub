@@ -37,13 +37,13 @@ defineProps<{ occ: Occupancy }>()
   font-family: var(--font-terminal);
 }
 .lbl {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: .06em;
   color: var(--color-on-surface-variant);
 }
 .count {
   font-family: var(--font-command);
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--color-on-surface);
 }

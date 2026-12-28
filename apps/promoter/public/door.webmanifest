@@ -2,6 +2,7 @@
   "name": "KlubHub Door",
   "short_name": "Door",
   "description": "Offline guest list and ticket check-in for the door.",
+  "id": "/door",
   "start_url": "/door",
   "scope": "/door",
   "display": "standalone",
@@ -9,6 +10,8 @@
   "background_color": "#0E0E0F",
   "theme_color": "#0E0E0F",
   "icons": [
-    { "src": "/favicon.ico", "sizes": "48x48", "type": "image/x-icon" }
+    { "src": "/door-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/door-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/door-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

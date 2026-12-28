@@ -37,7 +37,7 @@ const state = computed(() => {
   height: auto;
   max-width: 132px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.25;
   white-space: normal;
   text-align: center;

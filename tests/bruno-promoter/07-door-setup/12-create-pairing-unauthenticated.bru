@@ -1,0 +1,23 @@
+meta {
+  name: Setup code without a session is 401
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/door/pairings
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  { "label": "Paired phone", "event_id": "{{eventId}}" }
+}
+
+assert {
+  res.status: eq 401
+}

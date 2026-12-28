@@ -22,7 +22,7 @@ test.describe('promoter shell (desktop)', () => {
     // The door is a bare page (no app shell); this browser is not a door device.
     await nav.getByRole('link', { name: 'DOOR' }).click();
     await expect(page.getByRole('heading', { name: 'DOOR', level: 1 })).toBeVisible();
-    await expect(page.getByText('THIS BROWSER IS NOT A DOOR DEVICE YET')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'SET UP THIS PHONE' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toHaveCount(0);
   });
 

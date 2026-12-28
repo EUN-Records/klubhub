@@ -367,6 +367,27 @@ describe('useDoorStore (event DOOR tab)', () => {
     expect(JSON.parse(localStorage.getItem(DEVICE_KEY)!).event.id).toBe('e2')
   })
 
+  it('sets this phone up with a code, and drops the list and queue of an earlier setup', async () => {
+    const s = await ready()
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('offline')))
+    await s.checkIn({ kind: 'guest', id: 'g1' }, 1)
+    expect(s.queued).toBe(1)
+
+    await expect(s.pairDevice('BAD')).rejects.toBeTruthy()
+    expect(s.device?.id).toBe('d-1') // a refused code changes nothing
+    expect(s.queued).toBe(1)
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({ id: 'd-7', label: 'Back', token: 'tok-7', org_id: 'o1', event: { id: 'e2', title: 'Warehouse', starts_at: 'y' } })
+    await s.pairDevice('ABCDE-12345')
+    expect(fetchMock.mock.calls[0]).toEqual(['/api/v1/door/pair', expect.objectContaining({
+      method: 'POST', body: { code: 'ABCDE-12345', public_key: expect.stringMatching(/^[\w-]{43}$/) },
+    })])
+    expect(JSON.parse(localStorage.getItem(DEVICE_KEY)!)).toEqual({ id: 'd-7', label: 'Back', token: 'tok-7', org_id: 'o1', event: { id: 'e2', title: 'Warehouse', starts_at: 'y' } })
+    expect([s.phase, s.queued, s.bundle, s.wipedBecause]).toEqual(['locked', 0, null, null])
+    expect(s.deviceFp).not.toBe('')
+  })
+
   it('revoking this browser\'s own device forgets it locally', async () => {
     localStorage.setItem(DEVICE_KEY, JSON.stringify(device))
     fetchMock.mockResolvedValue([])

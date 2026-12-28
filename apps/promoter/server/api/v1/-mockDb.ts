@@ -762,7 +762,33 @@ export function registerDoorDevice(label: string, publicKey?: unknown): Register
   return { id: d.id, label: d.label, token: d.token }
 }
 
+interface PairingRow { id: string, code: string, label: string, event_id: string, expires_at: string }
+const doorPairings: PairingRow[] = []
+
+export function createDoorPairing(b: { label?: string, event_id?: string }) {
+  const label = (b?.label ?? '').trim()
+  if (!label || label.length > 80 || !events.some(e => e.id === b.event_id)) throw guestErr(400, { error: 'invalid_input' })
+  assertNotPurged(b.event_id!)
+  const raw = Array.from(randomBytes(10), x => '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[x & 31]).join('')
+  const p: PairingRow = { id: newId('dd'), code: `${raw.slice(0, 5)}-${raw.slice(5)}`, label, event_id: b.event_id!, expires_at: new Date(Date.now() + 600_000).toISOString() }
+  doorPairings.push(p)
+  return { id: p.id, code: p.code, expires_at: p.expires_at }
+}
+
+export function pairDoorDevice(b: { code?: string, public_key?: string }) {
+  const norm = (c: string) => c.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1')
+  const i = doorPairings.findIndex(p => norm(p.code) === norm(String(b?.code ?? '')) && Date.parse(p.expires_at) > Date.now())
+  if (i < 0) throw guestErr(400, { error: 'invalid_link' })
+  const p = doorPairings.splice(i, 1)[0]!
+  const d = registerDoorDevice(p.label, b.public_key)
+  doorDevices.find(x => x.id === d.id)!.id = p.id
+  const e = findEvent(p.event_id)
+  return { ...d, id: p.id, org_id: '0190f1d2-7c1a-7a00-9f00-000000000001', event: { id: e.id, title: e.title, starts_at: e.starts_at } }
+}
+
 export function revokeDoorDevice(id: string) {
+  const i = doorPairings.findIndex(p => p.id === id)
+  if (i >= 0) doorPairings.splice(i, 1)
   const d = doorDevices.find(x => x.id === id)
   if (d && !d.revoked_at) d.revoked_at = new Date().toISOString()
 }
