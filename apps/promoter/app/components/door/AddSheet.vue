@@ -81,7 +81,7 @@ async function submit() {
   <div class="sheet kh-modal" role="dialog" aria-modal="true" :aria-labelledby="`${uid}-h`" @keydown="onKey">
     <form ref="form" class="glass body" novalidate @submit.prevent="submit">
       <div class="head">
-        <h2 :id="`${uid}-h`" class="section-lbl" style="margin:0;font-size:11px;">ADD AT THE DOOR</h2>
+        <h2 :id="`${uid}-h`" class="section-lbl" style="margin:0;">ADD AT THE DOOR</h2>
         <button type="button" class="btn-hud btn-hud-ghost close" aria-label="Close" @click="emit('close')">
           <X style="width:22px;height:22px;" aria-hidden="true" />
         </button>
@@ -155,27 +155,25 @@ async function submit() {
   justify-content: space-between;
 }
 .close {
-  min-width: 56px;
-  min-height: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
 }
 .f {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 .big {
-  height: 56px;
-  font-size: 18px;
+  height: 64px;
+  font-size: 20px;
 }
 .stepper {
   display: grid;
-  grid-template-columns: 64px 1fr 64px;
+  grid-template-columns: 88px 1fr 88px;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 .step {
-  height: 56px;
-  min-height: 56px;
+  height: 64px;
 }
 .n {
   text-align: center;
@@ -186,12 +184,11 @@ async function submit() {
 }
 .err {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-error);
 }
 .go {
-  min-height: 64px;
-  height: 64px;
-  font-size: 13px;
+  height: 80px;
+  font-size: 18px;
 }
 </style>

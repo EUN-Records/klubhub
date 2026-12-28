@@ -85,6 +85,10 @@ export default defineNuxtConfig({
     '/api/v1/auth/**': {
       security: { rateLimiter: isProd ? { tokensPerInterval: 10, interval: 60000 } : false },
     },
+    // One-time door codes are 50 random bits; the limit only stops floods.
+    '/api/v1/door/pair': {
+      security: { rateLimiter: isProd ? { tokensPerInterval: 10, interval: 60000 } : false },
+    },
     ...(process.env.NUXT_PUBLIC_API_BASE
       ? { '/api/v1/**': { proxy: process.env.NUXT_PUBLIC_API_BASE + '/api/v1/**' } }
       : {}),

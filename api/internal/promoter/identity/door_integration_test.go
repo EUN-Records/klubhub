@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -282,5 +283,66 @@ func TestDoorDeviceList(t *testing.T) {
 	list, err := svc.DoorDevices(ctx, owner)
 	if err != nil || len(list) != 2 || list[0].ID != b.ID || list[0].RevokedAt != nil || list[1].RevokedAt == nil {
 		t.Fatalf("devices (active first): %+v %v", list, err)
+	}
+}
+
+func TestPairingCodeRegistersOnePhoneOnce(t *testing.T) {
+	svc, c := fresh(t)
+	owner := ownerPrincipal(t, svc)
+	ctx := context.Background()
+	event := newEvent(t, owner.OrgID)
+	pin, err := svc.SetDoorPIN(ctx, owner, event, c.t.Add(10*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newCode := func() identity.DoorPairing {
+		t.Helper()
+		p, err := svc.CreateDoorPairing(ctx, owner, event, " Back door ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	refused := func(why, code string) {
+		t.Helper()
+		if _, err := svc.PairDoorDevice(ctx, code, nil); !errors.Is(err, identity.ErrInvalidLink) {
+			t.Fatalf("%s: want ErrInvalidLink, got %v", why, err)
+		}
+	}
+
+	p := newCode()
+	// Typed by hand: lower case and spaces instead of the dash.
+	d, err := svc.PairDoorDevice(ctx, " "+strings.ToLower(strings.ReplaceAll(p.Code, "-", " ")), bytes.Repeat([]byte{7}, 32))
+	if err != nil || d.ID != p.ID || d.Label != "Back door" || d.Event.ID != event || d.Event.Title != "Night" || d.OrgID.String() != owner.OrgID {
+		t.Fatalf("paired: %+v %v", d, err)
+	}
+	if _, err := svc.DoorLogin(ctx, d.Token, event, pin); err != nil {
+		t.Fatalf("the paired phone logs in with the PIN: %v", err)
+	}
+	refused("used", p.Code)
+	refused("unknown", "00000-00000")
+	refused("malformed", "")
+
+	p = newCode()
+	if err := svc.RevokeDoorDevice(ctx, owner, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	refused("cancelled", p.Code)
+
+	p = newCode()
+	c.t = c.t.Add(10 * time.Minute)
+	refused("expired", p.Code)
+
+	if err := svc.RevokeDoorDevice(ctx, owner, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.DoorLogin(ctx, d.Token, event, pin); !errors.Is(err, identity.ErrDeviceRevoked) {
+		t.Fatalf("a revoked paired phone: %v", err)
+	}
+	if _, err := svc.CreateDoorPairing(ctx, owner, uuid.New(), "Door"); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Fatalf("an unknown event: %v", err)
+	}
+	if _, err := svc.CreateDoorPairing(ctx, owner, event, " "); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Fatalf("an empty label: %v", err)
 	}
 }

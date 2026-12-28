@@ -6,7 +6,16 @@ import { addBan, CSRF, fingerprintOf, hydrated, isolate, PASS, setUpSealed, tag 
 
 async function enterPin(page: Page, pin: string) {
   const pad = page.getByRole('group', { name: 'DOOR PIN' });
-  for (const d of pin) await pad.getByRole('button', { name: d, exact: true }).click();
+  for (const [i, d] of [...pin].entries()) {
+    await pad.getByRole('button', { name: d, exact: true }).click();
+    if (pin[i + 1] === d) await page.waitForTimeout(170); // slower than a bounce, which counts once
+  }
+}
+
+/** Presses SHOW REASON slower than a bounce, which counts once. */
+async function reveal(page: Page) {
+  await page.waitForTimeout(170);
+  await page.getByTestId('door-ban-reveal').click();
 }
 
 test.describe('sealed tier and ban list (mock API)', () => {
@@ -141,11 +150,11 @@ test.describe('sealed tier and ban list (mock API)', () => {
     await expect(card.getByTestId('door-admit')).toHaveText('ASK A MANAGER');
 
     await warning.getByTestId('door-ban-pin').fill('000000');
-    await warning.getByTestId('door-ban-reveal').click();
+    await reveal(page);
     await expect(warning.getByRole('alert')).toContainText('Wrong manager PIN.');
     await expect(warning.getByTestId('door-ban-pin')).toBeFocused();
     await warning.getByTestId('door-ban-pin').fill('246810');
-    await warning.getByTestId('door-ban-reveal').click();
+    await reveal(page);
     await expect(warning.getByTestId('door-ban-reasons')).toContainText(`Viktor Brandt ${t} · Fight at the bar in March`);
     await expect(warning).not.toContainText('Stole a phone');
 
@@ -166,11 +175,11 @@ test.describe('sealed tier and ban list (mock API)', () => {
     await page.getByRole('list', { name: 'Search results' }).getByRole('button').first().click();
     for (const left of ['4 tries', '3 tries', '2 tries', '1 try']) {
       await warning.getByTestId('door-ban-pin').fill('000000');
-      await warning.getByTestId('door-ban-reveal').click();
+      await reveal(page);
       await expect(warning.getByRole('alert')).toContainText(`${left} left`);
     }
     await warning.getByTestId('door-ban-pin').fill('000000');
-    await warning.getByTestId('door-ban-reveal').click();
+    await reveal(page);
     await expect(warning.getByTestId('door-ban-locked')).toContainText('Too many wrong PINs');
     await expect(warning.getByTestId('door-ban-reveal')).toBeDisabled();
     await expect(warning.getByTestId('door-ban-reveal')).toHaveText(/WAIT \d+ S/);

@@ -83,6 +83,8 @@ Three families, three fixed roles — never interchangeable:
 
 - **Landing site** (`apps/site`, 2026-11-25): same tokens and fonts, built from `kinetic.css`. One type ramp (11 / 14 / 16 / 20 / 24 / section / hero) and one spacing ramp (8 to 96) as `--t-*` and `--s*` in its stylesheet. Body copy is 14–16px (a reading page, not an instrument panel). Shell commands use the system monospace so they copy faithfully. The cyan signature marks actions, focus and hover; module numbers stay tertiary until hovered. Motion is translate and opacity only, off under reduced motion: the hero rises once, sections rise as they scroll in where the browser supports scroll timelines.
 
+- **Door** (Promoter `/door`, glove mode, 2026-12-28): the one screen used outdoors, in the cold, in gloves, so it leaves the tiny HUD register. Actions are 64px or taller (header buttons 56px), SCAN 72px, ADMIT 88px, with 12px between them. Labels are 12px or larger and buttons 13px or larger. Ghost buttons get a filled plane and a `--color-tertiary` dashed edge, because the usual hairline disappears at arm's length. Pressed is solid cyan. Nothing that appears may move a button: the UNDO bar floats over the bottom edge. Same-spot double taps are ignored (`utils/doorTap.ts`). Dial: ENERGY 1 / RHYTHM 1 / MOTION 1.
+
 ## Voice
 
 - Labels and meta are terse, uppercase, HUD-readout style ("READY", "DRAFT", section labels) — never sentence-case chrome text in the terminal register.

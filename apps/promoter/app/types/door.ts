@@ -200,6 +200,19 @@ export interface RegisteredDevice {
   token: string
 }
 
+/** POST /api/v1/door/pairings: a one-time code; id becomes the phone's device id. */
+export interface DoorPairing {
+  id: string
+  code: string
+  expires_at: string
+}
+
+/** POST /api/v1/door/pair, called by the phone. */
+export interface PairedDevice extends RegisteredDevice {
+  org_id: string
+  event: DoorDeviceRecord['event']
+}
+
 export interface PinInput {
   manager: boolean
   valid_until: string

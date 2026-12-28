@@ -86,12 +86,16 @@ func (s *Service) RegisterDoorDeviceWithKey(ctx context.Context, by authz.Princi
 // RevokeDoorDevice revokes a device; its open door sessions stop working.
 // Its wraps of the organisation's sealed key are deleted, and if it held
 // one the org key is marked for rotation (P2.6, reason device_revoked).
+// The id of an unused pairing code cancels that code.
 func (s *Service) RevokeDoorDevice(ctx context.Context, by authz.Principal, deviceID uuid.UUID) error {
 	tenant, err := uuid.Parse(by.OrgID)
 	if err != nil {
 		return ErrInvalidInput
 	}
 	return s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM door_pairings WHERE id = $1`, deviceID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE door_devices SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, deviceID, s.now()); err != nil {
 			return err
 		}

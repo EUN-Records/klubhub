@@ -1,0 +1,33 @@
+meta {
+  name: A phone uses the setup code without signing in
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/door/pair
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  { "code": "{{pairingCode}}" }
+}
+
+assert {
+  res.status: eq 201
+  res.body.label: eq Paired phone
+}
+
+tests {
+  test("the phone gets its device token and event", function () {
+    const b = res.getBody();
+    expect(b.id).to.equal(bru.getVar("pairingId"));
+    expect(b.token).to.match(/^v1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
+    expect(b.event.title).to.be.a("string");
+  });
+}

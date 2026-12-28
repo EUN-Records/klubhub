@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onClickOutside, useNow, useOnline, useResizeObserver } from '@vueuse/core'
+import { onClickOutside, useNow, useOnline, useResizeObserver, useWakeLock } from '@vueuse/core'
 import { ArrowLeftFromLine, LogOut, MoreVertical, Ticket, Undo2, UserPlus } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { useDoorStore } from '~/stores/door'
@@ -8,29 +8,33 @@ import type { DoorSubject, DoorToast } from '~/types/door'
 import { dayLabel, timeLabel } from '~/utils/datetime'
 import { banMatches } from '~/utils/doorBan'
 import { admitReasons, rejectionText, sessionEndingSoon, subjectView } from '~/utils/doorState'
+import { isIos, pairCodeFrom } from '~/utils/doorInstall'
+import { strayTap, type Tap } from '~/utils/doorTap'
 import { loadJsQR, nativeQrDetector } from '~/utils/qrDecode'
 
 /**
  * The door (P2.3): a bare, dark, offline-first page for staff on a PIN.
- * Device not prepared → how to prepare it; prepared → event + PIN pad →
+ * Device not prepared → set it up with a code; prepared → event + PIN pad →
  * login → bundle download → search / scan / check-in. Everything works
  * without signal after the login; the sync badge says what is waiting.
  *
  * Phone layout (375 px, keyboard up): a sticky header with the event,
  * "INSIDE 212/300", the sync badge and a menu (LOG OUT, behind a confirm);
- * the search field right under it so results stay above the keyboard; then
- * the walk-up / out counters, ADD GUEST, and the RECENT actions with UNDO.
- * The undo toast sits under the header and disappears when a card opens.
+ * the search field right under it so results stay above the keyboard; SCAN
+ * at full width; then the walk-up / out counters, ADD GUEST, and the RECENT
+ * actions with UNDO. The undo toast floats at the bottom, so it moves
+ * nothing, and disappears when a card opens.
  */
 definePageMeta({ public: true, layout: false })
 useHead({
   title: 'Door',
   htmlAttrs: { 'data-theme': 'dark' },
-  link: [{ rel: 'manifest', href: '/door.webmanifest' }],
+  link: [{ rel: 'manifest', href: '/door.webmanifest' }, { rel: 'apple-touch-icon', href: '/door-icon-180.png' }],
   meta: [
     { name: 'theme-color', content: '#0E0E0F' },
     { name: 'mobile-web-app-capable', content: 'yes' },
     { name: 'apple-mobile-web-app-capable', content: 'yes' },
+    { name: 'apple-mobile-web-app-title', content: 'Door' },
     { name: 'apple-mobile-web-app-status-bar-style', content: 'black' },
   ],
 })
@@ -50,6 +54,41 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopThemeWatch?.()
   document.documentElement.setAttribute('data-theme', theme.value)
+})
+
+// ---------------------------------------------------------------- setup code + install
+const pairCode = ref('')
+/** Set up again by hand: a phone that is already a door device gets a code for another night. */
+const newSetup = ref(false)
+function closeSetup() {
+  pairCode.value = ''
+  newSetup.value = false
+}
+const ios = ref(false)
+const installed = ref(true)
+type InstallPrompt = Event & { prompt: () => Promise<unknown> }
+const installPrompt = shallowRef<InstallPrompt | null>(null)
+
+/** Take the code of a scanned link out of the address, so it stays out of the history. */
+function takePairCode() {
+  const code = pairCodeFrom(location.hash)
+  if (!code) return
+  pairCode.value = code
+  history.replaceState(history.state, '', location.pathname)
+}
+function keepInstallPrompt(e: Event) {
+  e.preventDefault()
+  installPrompt.value = e as InstallPrompt
+}
+onMounted(() => {
+  ios.value = isIos(navigator)
+  installed.value = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+  window.addEventListener('hashchange', takePairCode)
+  window.addEventListener('beforeinstallprompt', keepInstallPrompt)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', takePairCode)
+  window.removeEventListener('beforeinstallprompt', keepInstallPrompt)
 })
 
 // ---------------------------------------------------------------- boot + service worker
@@ -75,6 +114,7 @@ onMounted(async () => {
     location.replace('/door')
     return
   }
+  takePairCode()
   await store.init()
   if (!import.meta.dev && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/door-sw.js', { scope: '/door' }).then(() => warmCache()).catch(() => undefined)
@@ -217,18 +257,44 @@ watch(q, (v) => {
 const flash = ref<{ id: number, tone: 'ok' | 'warn' } | null>(null)
 let flashSeq = 0
 let flashTimer: ReturnType<typeof setTimeout> | undefined
+function buzz(pattern: number | number[]) {
+  try {
+    navigator.vibrate?.(pattern)
+  } catch {
+    // No vibration motor or not allowed: the screen says it too.
+  }
+}
 function feedback(tone: 'ok' | 'warn') {
   flash.value = { id: ++flashSeq, tone }
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => (flash.value = null), 400)
-  try {
-    navigator.vibrate?.(tone === 'ok' ? 40 : [80, 60, 80])
-  } catch {
-    // No vibration motor or not allowed: the flash is enough.
-  }
+  buzz(tone === 'ok' ? 40 : [80, 60, 80])
 }
 onBeforeUnmount(() => clearTimeout(flashTimer))
 
+// ---------------------------------------------------------------- gloves and cold hands
+let lastTap: Tap | null = null
+let screenAt = -Infinity
+watch([phase, selected, scanning, adding, pairCode, newSetup, relogin], () => (screenAt = performance.now()), { flush: 'sync' })
+/** Every button of the door passes here first: a bounce must not press twice, or press what just appeared. */
+function guardTap(e: MouseEvent) {
+  if (!e.detail || !(e.target as Element).closest('button')) return // detail 0: a keyboard or a screen reader
+  const tap = { at: e.timeStamp, x: e.clientX, y: e.clientY }
+  if (strayTap(lastTap, tap, screenAt)) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
+  lastTap = tap
+}
+
+// The screen stays on while the door is open: unlocking the phone means taking a glove off.
+const wakeLock = useWakeLock()
+watch(phase, (p) => {
+  // Refused (battery saver) or not supported: the phone's own screen timeout applies.
+  if (p === 'ready') wakeLock.request('screen').catch(() => undefined)
+  else wakeLock.release().catch(() => undefined)
+})
 function focusSearch() {
   nextTick(() => searchRef.value?.focus())
 }
@@ -252,13 +318,16 @@ async function admit(count: number, keyboard: boolean) {
 async function undo(nonce: string) {
   const name = recent.value.find(r => r.nonce === nonce)?.name
   await store.undo(nonce)
+  screenAt = performance.now() // RECENT moves up: another UNDO is under the finger now
   notify(name ? `UNDONE · ${name}` : 'UNDONE', null)
 }
 
 async function walkup() {
+  buzz(40)
   notify('WALK-UP +1', await store.counter('walkup'))
 }
 async function out() {
+  buzz(40)
   notify('OUT −1', await store.counter('out'))
 }
 
@@ -276,7 +345,7 @@ async function onCode(code: string) {
       return
     }
     scanning.value = false
-    searchNote.value = 'Code not found — search the name.'
+    searchNote.value = 'Code not found. Search the name.'
     say(searchNote.value)
     focusSearch()
     return
@@ -349,7 +418,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 </script>
 
 <template>
-  <div class="door hud-bg" :style="{ '--door-head-h': `${headH}px` }">
+  <div class="door hud-bg" :style="{ '--door-head-h': `${headH}px` }" @click.capture="guardTap">
     <p class="sr-only" aria-live="assertive" role="status" data-testid="door-announce">{{ announce }}</p>
     <div v-if="flash" :key="flash.id" class="flash" :class="flash.tone" aria-hidden="true" data-testid="door-flash" />
 
@@ -357,17 +426,11 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
       <p class="section-lbl" role="status">LOADING THE DOOR…</p>
     </main>
 
-    <main v-else-if="phase === 'unprepared'" class="center narrow">
+    <main v-else-if="phase === 'unprepared' || pairCode || newSetup" class="center narrow">
       <h1 class="title">DOOR</h1>
       <p v-if="wipedBecause" role="status" class="glass notice">{{ WIPED[wipedBecause] }}</p>
-      <section class="glass panel">
-        <h2 class="section-lbl" style="margin:0 0 8px;">THIS BROWSER IS NOT A DOOR DEVICE YET</h2>
-        <p style="margin:0 0 10px;font-size:15px;">
-          Prepare it once from the event, signed in as staff: <strong>EVENTS → the night → DOOR → Use this browser as a door device</strong>.
-          Then generate a door PIN there and open the door here.
-        </p>
-        <NuxtLink to="/events" class="btn-hud btn-hud-cta big">OPEN EVENTS</NuxtLink>
-      </section>
+      <DoorSetup :code="pairCode" :install-first="ios && !installed" @done="closeSetup" @keep="closeSetup" />
+      <DoorInstall v-if="!installed && !(ios && pairCode)" :prompt="installPrompt" :ios="ios" @used="installPrompt = null" />
     </main>
 
     <main v-else-if="phase === 'locked' || phase === 'loading'" class="center narrow">
@@ -379,8 +442,9 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
       <template v-else>
         <DoorLockNotice v-if="lockedUntil" :until="lockedUntil" @over="lockedUntil = null" />
         <DoorPinPad :busy="loginBusy" :disabled="!!lockedUntil" :error="loginError" @submit="login" />
+        <DoorInstall v-if="!installed && installPrompt" :prompt="installPrompt" :ios="ios" @used="installPrompt = null" />
       </template>
-      <p class="foot">Wrong event? Switch it in that event’s DOOR tab.</p>
+      <button v-if="phase === 'locked'" type="button" class="btn-hud btn-hud-ghost big" @click="newSetup = true">OTHER EVENT? ENTER A NEW SETUP CODE</button>
       <p v-if="deviceFp" class="foot fp" data-testid="door-device-fp">DEVICE KEY FINGERPRINT <span class="mono">{{ deviceFp }}</span></p>
     </main>
 
@@ -415,8 +479,8 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
         <p v-if="banNote" class="menu-meta" data-testid="door-ban-note">
           Ban list not checked on this device<template v-if="banStatus === 'none' && deviceFp"> · key {{ deviceFp }}</template>
         </p>
-        <DoorUndoToast :toast="toast" @undo="undo" @expire="toast = null" />
       </header>
+      <DoorUndoToast :toast="toast" @undo="undo" @expire="toast = null" />
 
       <main class="body">
         <section v-if="sessionEnded" class="glass panel accent-bar-failed" aria-labelledby="ended-h">
@@ -439,17 +503,17 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
         <DoorSearch v-show="!view" ref="searchRef" v-model="q" :note="searchNote" @pick="selected = $event" @scan="scanning = true" @announce="say" />
 
         <template v-if="!view">
-          <div class="counters" role="group" aria-label="Counters">
+          <div class="counters" role="group" aria-label="Counters and adding a guest">
             <button type="button" class="btn-hud btn-hud-ghost big" @click="walkup">
               <Ticket style="width:18px;height:18px;" aria-hidden="true" /> WALK-UP +1
             </button>
             <button type="button" class="btn-hud btn-hud-ghost big" @click="out">
               <ArrowLeftFromLine style="width:18px;height:18px;" aria-hidden="true" /> OUT −1
             </button>
+            <button ref="addBtn" type="button" class="btn-hud btn-hud-ghost big add" @click="adding = true">
+              <UserPlus style="width:18px;height:18px;" aria-hidden="true" /> ADD GUEST
+            </button>
           </div>
-          <button ref="addBtn" type="button" class="btn-hud btn-hud-ghost big" style="width:100%;" @click="adding = true">
-            <UserPlus style="width:18px;height:18px;" aria-hidden="true" /> ADD GUEST
-          </button>
         </template>
 
         <section v-if="rejections.length" class="glass panel accent-bar-archived" aria-labelledby="rej-h">
@@ -488,7 +552,37 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
   min-height: 100dvh;
   color: var(--color-on-surface);
   font-family: var(--font-data);
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes this a scroll box and the header stops sticking. */
+  overflow-x: clip;
+}
+/*
+ * Glove mode, always on (DESIGN.md → Door): every label readable at arm's
+ * length, every edge visible, a long press selects nothing and a double tap
+ * does not zoom.
+ */
+.door :deep(button) {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.door :deep(.btn-hud-ghost:not(.check, .sync)) {
+  color: var(--color-on-surface);
+  background: var(--color-surface-container-high);
+  border-color: var(--color-tertiary);
+}
+.door :deep(.btn-hud-ghost:not(:disabled):active) {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+.door :deep(.btn-hud:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.door :deep(.section-lbl) {
+  font-size: 13px;
+}
+.door :deep(.hud-input::placeholder) {
+  font-size: 14px;
 }
 .center {
   min-height: 100dvh;
@@ -517,7 +611,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 .sub {
   margin: 0;
   font-family: var(--font-terminal);
-  font-size: 11px;
+  font-size: 14px;
   letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--color-on-surface-variant);
@@ -553,7 +647,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 .head-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
 }
 .id {
@@ -591,7 +685,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 .menu-meta {
   margin: 0;
   font-family: var(--font-terminal);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--color-on-surface-variant);
@@ -603,14 +697,14 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 }
 .foot.fp {
   font-family: var(--font-terminal);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: .05em;
 }
 .ending {
   margin: 0;
   padding: 6px 10px;
   font-family: var(--font-terminal);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: .05em;
   color: var(--color-status-archived);
@@ -621,7 +715,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
   margin: 0;
   text-align: center;
   font-family: var(--font-terminal);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: .06em;
   color: var(--color-status-archived);
@@ -631,13 +725,13 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 12px;
 }
 .recent li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   padding-left: 12px;
   background: var(--color-surface-container);
 }
@@ -646,21 +740,19 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
   min-width: 0;
 }
 .r-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .r-meta {
   font-family: var(--font-terminal);
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: .05em;
   color: var(--color-on-surface-variant);
 }
 .r-undo {
-  min-height: 56px;
-  height: 56px;
-  font-size: 11px;
-  flex-shrink: 0;
+  height: 64px;
+  font-size: 14px;
 }
 .flash {
   position: fixed;
@@ -690,7 +782,8 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 .body {
   display: grid;
   gap: 12px;
-  padding: 12px 16px calc(32px + env(safe-area-inset-bottom));
+  /* The bottom keeps room for the UNDO bar, so it never covers the last row for good. */
+  padding: 12px 16px calc(100px + env(safe-area-inset-bottom));
   max-width: 720px;
   margin: 0 auto;
   min-width: 0;
@@ -698,12 +791,26 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 .counters {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 12px;
+}
+.counters .add {
+  grid-column: 1 / -1;
+}
+/* Tablets and phones on their side: one row, so RECENT stays in view. */
+@media (min-width: 600px) {
+  .counters {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .counters .add {
+    grid-column: auto;
+  }
 }
 .big {
-  min-height: 56px;
-  height: 56px;
-  font-size: 11px;
+  min-height: 72px;
+  height: auto;
+  padding: 8px;
+  font-size: clamp(13px, 4vw, 16px);
+  white-space: normal;
 }
 .sr-only {
   position: absolute;

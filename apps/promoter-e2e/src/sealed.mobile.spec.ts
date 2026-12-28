@@ -98,7 +98,10 @@ test.describe('sealed tier and ban list (mobile)', () => {
     await page.getByRole('link', { name: 'OPEN THE DOOR' }).click();
     await expect(page).toHaveURL(/\/door$/);
     const pad = page.getByRole('group', { name: 'DOOR PIN' });
-    for (const d of staffPin) await pad.getByRole('button', { name: d, exact: true }).click();
+    for (const [i, d] of [...staffPin].entries()) {
+      await pad.getByRole('button', { name: d, exact: true }).click();
+      if (staffPin[i + 1] === d) await page.waitForTimeout(170); // slower than a bounce, which counts once
+    }
     const search = page.getByLabel('Search guests and tickets');
     await search.fill(`ines ${t}`);
     await page.getByRole('list', { name: 'Search results' }).getByRole('button').first().click();

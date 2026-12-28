@@ -1,0 +1,35 @@
+meta {
+  name: Make a setup code for a phone
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/door/pairings
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: __Host-kh_session={{staffCookie}}
+  Content-Type: application/json
+}
+
+body:json {
+  { "label": "Paired phone", "event_id": "{{eventId}}" }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("a short code that ends in ten minutes", function () {
+    const b = res.getBody();
+    expect(b.code).to.match(/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
+    const ms = Date.parse(b.expires_at) - Date.now();
+    expect(ms).to.be.within(8 * 60000, 11 * 60000);
+    bru.setVar("pairingId", b.id);
+    bru.setVar("pairingCode", b.code); // secret: runtime only
+  });
+}

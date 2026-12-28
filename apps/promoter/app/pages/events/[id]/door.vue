@@ -15,7 +15,8 @@ import { defaultPinValidUntil, MAX_PIN_WINDOW_HOURS } from '~/utils/doorState'
 import { shortDate } from '~/utils/privacy'
 
 /**
- * Event DOOR tab (P2.3): prepare this browser as a door device, generate
+ * Event DOOR tab (P2.3): set up door phones with a one-time code, or
+ * prepare this browser as a door device; generate
  * the staff and manager PINs (each shown once; both stay visible until
  * hidden), see a PIN lockout, list and revoke devices, and open the door.
  * P2.6: registering makes the device's keypair in this browser; device
@@ -213,47 +214,14 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
       <button type="button" class="btn-hud btn-hud-ghost btn-hud-sm" style="min-height:44px;" @click="refresh()">RETRY</button>
     </p>
 
+    <ol v-if="!purgedAt" class="how" aria-label="How to set up the door">
+      <li><strong>Add each phone</strong> that will work at the door. It scans a code; nobody signs in on it.</li>
+      <li><strong>Generate the PINs</strong> and tell the staff PIN to the door team.</li>
+      <li><strong>Enter the staff PIN on each phone while it has internet.</strong> The guest list downloads, and the door then works without signal.</li>
+    </ol>
+
     <div class="grid">
-      <section class="hud-card glass panel" aria-labelledby="this-h">
-        <h2 id="this-h" class="section-lbl" style="margin:0;"><MonitorSmartphone class="ic" aria-hidden="true" /> THIS BROWSER</h2>
-        <p v-if="purgedAt" class="txt" data-testid="door-device-purged">This event's guest list was erased, so it can't be used at the door.</p>
-        <ClientOnly v-else>
-          <template v-if="deviceState === 'none'">
-            <p class="txt">Use this phone or tablet at the door. It downloads the guest list for the night, keeps it encrypted, and works without signal.</p>
-            <p class="warn" data-testid="door-admin-warning">
-              Logging in at the door signs this browser out of the admin. Use a separate phone, or a separate browser profile.
-            </p>
-            <form class="row" @submit.prevent="register">
-              <div style="display:grid;gap:4px;min-width:0;flex:1;">
-                <label :for="`${uid}-label`" class="section-lbl">DEVICE NAME</label>
-                <input :id="`${uid}-label`" v-model="label" class="hud-input" maxlength="80" required @input="labelTouched = true">
-              </div>
-              <button type="submit" class="btn-hud btn-hud-cta" style="min-height:44px;align-self:end;" :disabled="!label.trim() || busy === 'register'">
-                {{ busy === 'register' ? 'REGISTERING…' : 'USE THIS BROWSER AS A DOOR DEVICE' }}
-              </button>
-            </form>
-          </template>
-          <template v-else-if="deviceState === 'this'">
-            <p class="txt" data-testid="door-this-device">This browser is the door device <strong>{{ device!.label }}</strong> for this event.</p>
-            <p v-if="deviceFp" class="hint">KEY FINGERPRINT <span class="mono" data-testid="door-this-fp">{{ deviceFp }}</span></p>
-            <div class="row">
-              <!-- A full page load: the door is its own document (camera policy, service worker scope). -->
-              <a href="/door" class="btn-hud btn-hud-cta" style="min-height:44px;"><ScanLine class="ic" aria-hidden="true" /> OPEN THE DOOR</a>
-              <button type="button" class="btn-hud btn-hud-ghost" style="min-height:44px;" @click="forget">FORGET ON THIS BROWSER</button>
-            </div>
-          </template>
-          <template v-else>
-            <p class="txt">This browser is the door device <strong>{{ device!.label }}</strong> for <strong>{{ device!.event.title }}</strong>.</p>
-            <div class="row">
-              <button type="button" class="btn-hud btn-hud-cta" style="min-height:44px;" @click="switchEvent">USE IT FOR THIS EVENT</button>
-              <button type="button" class="btn-hud btn-hud-ghost" style="min-height:44px;" @click="forget">FORGET ON THIS BROWSER</button>
-            </div>
-          </template>
-          <p v-if="deviceState !== 'none'" class="hint">
-            The door uses its own session: logging in at /door signs this browser out of the admin. Prefer a separate phone, or a separate browser profile.
-          </p>
-        </ClientOnly>
-      </section>
+      <ClientOnly><DoorAddPhone v-if="!purgedAt" :event-id="id" :suggested-label="suggestedLabel" /></ClientOnly>
 
       <section class="hud-card glass panel" aria-labelledby="pins-h">
         <h2 id="pins-h" class="section-lbl" style="margin:0;"><KeyRound class="ic" aria-hidden="true" /> DOOR PINS</h2>
@@ -305,6 +273,47 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
         </template>
       </section>
     </div>
+
+    <section class="hud-card glass panel" aria-labelledby="this-h">
+      <h2 id="this-h" class="section-lbl" style="margin:0;"><MonitorSmartphone class="ic" aria-hidden="true" /> THIS BROWSER</h2>
+      <p v-if="purgedAt" class="txt" data-testid="door-device-purged">This event's guest list was erased, so it can't be used at the door.</p>
+      <ClientOnly v-else>
+        <template v-if="deviceState === 'none'">
+          <p class="txt">Or use the browser you are in now at the door. It downloads the guest list for the night, keeps it encrypted, and works without signal.</p>
+          <p class="warn" data-testid="door-admin-warning">
+            Logging in at the door signs this browser out of the admin. Use a separate phone, or a separate browser profile.
+          </p>
+          <form class="row" @submit.prevent="register">
+            <div style="display:grid;gap:4px;min-width:0;flex:1;">
+              <label :for="`${uid}-label`" class="section-lbl">DEVICE NAME</label>
+              <input :id="`${uid}-label`" v-model="label" class="hud-input" maxlength="80" required @input="labelTouched = true">
+            </div>
+            <button type="submit" class="btn-hud btn-hud-ghost" style="min-height:44px;align-self:end;" :disabled="!label.trim() || busy === 'register'">
+              {{ busy === 'register' ? 'REGISTERING…' : 'USE THIS BROWSER AS A DOOR DEVICE' }}
+            </button>
+          </form>
+        </template>
+        <template v-else-if="deviceState === 'this'">
+          <p class="txt" data-testid="door-this-device">This browser is the door device <strong>{{ device!.label }}</strong> for this event.</p>
+          <p v-if="deviceFp" class="hint">KEY FINGERPRINT <span class="mono" data-testid="door-this-fp">{{ deviceFp }}</span></p>
+          <div class="row">
+            <!-- A full page load: the door is its own document (camera policy, service worker scope). -->
+            <a href="/door" class="btn-hud btn-hud-cta" style="min-height:44px;"><ScanLine class="ic" aria-hidden="true" /> OPEN THE DOOR</a>
+            <button type="button" class="btn-hud btn-hud-ghost" style="min-height:44px;" @click="forget">FORGET ON THIS BROWSER</button>
+          </div>
+        </template>
+        <template v-else>
+          <p class="txt">This browser is the door device <strong>{{ device!.label }}</strong> for <strong>{{ device!.event.title }}</strong>.</p>
+          <div class="row">
+            <button type="button" class="btn-hud btn-hud-cta" style="min-height:44px;" @click="switchEvent">USE IT FOR THIS EVENT</button>
+            <button type="button" class="btn-hud btn-hud-ghost" style="min-height:44px;" @click="forget">FORGET ON THIS BROWSER</button>
+          </div>
+        </template>
+        <p v-if="deviceState !== 'none'" class="hint">
+          The door uses its own session: logging in at /door signs this browser out of the admin. Prefer a separate phone, or a separate browser profile.
+        </p>
+      </ClientOnly>
+    </section>
 
     <ClientOnly>
       <section class="hud-card glass panel" aria-labelledby="ban-h" data-testid="door-ban-panel">
@@ -392,6 +401,14 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
 </template>
 
 <style scoped>
+.how {
+  margin: 0 0 14px;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  list-style: decimal;
+}
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

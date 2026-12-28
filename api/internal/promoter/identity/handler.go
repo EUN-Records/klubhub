@@ -40,6 +40,7 @@ func (h *Handler) Mount(r chi.Router, e *authz.Engine, reg *authz.Registry, onDe
 	pub(http.MethodPost, "/api/v1/auth/setup", h.setup)
 	pub(http.MethodPost, "/api/v1/auth/invites/accept", h.acceptInvite)
 	pub(http.MethodPost, "/api/v1/door/login", h.doorLogin)
+	pub(http.MethodPost, "/api/v1/door/pair", h.pairDevice)
 
 	guarded(http.MethodGet, "/api/v1/org", "org.read", "org", h.org)
 	guarded(http.MethodPut, "/api/v1/org/profile", "org.update", "org", h.updateProfile)
@@ -48,6 +49,7 @@ func (h *Handler) Mount(r chi.Router, e *authz.Engine, reg *authz.Registry, onDe
 	guarded(http.MethodPost, "/api/v1/members/invites", "member.manage", "member", h.invite)
 	guarded(http.MethodDelete, "/api/v1/members/{userID}", "member.manage", "member", h.removeMember)
 	guarded(http.MethodPost, "/api/v1/door/devices", "door.device.manage", "door_device", h.registerDevice)
+	guarded(http.MethodPost, "/api/v1/door/pairings", "door.device.manage", "door_device", h.createPairing)
 	guarded(http.MethodDelete, "/api/v1/door/devices/{deviceID}", "door.device.manage", "door_device", h.revokeDevice)
 	guarded(http.MethodGet, "/api/v1/door/devices", "door.device.manage", "door_device", h.listDevices)
 	guarded(http.MethodPost, "/api/v1/door/events/{eventID}/pin", "door.device.manage", "door_pin", h.setPIN)
@@ -262,15 +264,61 @@ func (h *Handler) registerDevice(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	var pub []byte
-	if in.PublicKey != nil {
-		var err error
-		if pub, err = sealed.DecodePublicKey("public_key", *in.PublicKey); err != nil {
-			fail(w, &ProfileError{Field: "public_key", Problem: "X25519 public key: 32 bytes, base64url"})
-			return
-		}
+	pub, err := devicePublicKey(in.PublicKey)
+	if err != nil {
+		fail(w, err)
+		return
 	}
 	d, err := h.svc.RegisterDoorDeviceWithKey(r.Context(), p, in.Label, pub)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, d)
+}
+
+func devicePublicKey(in *string) ([]byte, error) {
+	if in == nil {
+		return nil, nil
+	}
+	pub, err := sealed.DecodePublicKey("public_key", *in)
+	if err != nil {
+		return nil, &ProfileError{Field: "public_key", Problem: "X25519 public key: 32 bytes, base64url"}
+	}
+	return pub, nil
+}
+
+func (h *Handler) createPairing(w http.ResponseWriter, r *http.Request) {
+	p, _ := authz.PrincipalFrom(r.Context())
+	var in struct {
+		EventID uuid.UUID `json:"event_id"`
+		Label   string    `json:"label"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	pairing, err := h.svc.CreateDoorPairing(r.Context(), p, in.EventID, in.Label)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, pairing)
+}
+
+func (h *Handler) pairDevice(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code      string  `json:"code"`
+		PublicKey *string `json:"public_key"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	pub, err := devicePublicKey(in.PublicKey)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	d, err := h.svc.PairDoorDevice(r.Context(), in.Code, pub)
 	if err != nil {
 		fail(w, err)
 		return

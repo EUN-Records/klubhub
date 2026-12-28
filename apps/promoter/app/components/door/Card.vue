@@ -276,11 +276,11 @@ function admit(e: MouseEvent) {
 
     <div v-if="!v.blocked" class="stepper" role="group" aria-label="Heads arriving now">
       <button type="button" class="btn-hud btn-hud-ghost step" :disabled="count <= 1" aria-label="One fewer" @click="step(-1)">
-        <Minus style="width:20px;height:20px;" aria-hidden="true" />
+        <Minus style="width:30px;height:30px;" aria-hidden="true" />
       </button>
       <output class="n" aria-live="polite" :aria-label="`${count} arriving now`">{{ count }}</output>
       <button type="button" class="btn-hud btn-hud-ghost step" :disabled="count >= maxCount" aria-label="One more" @click="step(1)">
-        <Plus style="width:20px;height:20px;" aria-hidden="true" />
+        <Plus style="width:30px;height:30px;" aria-hidden="true" />
       </button>
     </div>
 
@@ -303,14 +303,13 @@ function admit(e: MouseEvent) {
 .card {
   padding: 14px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .back {
   justify-self: start;
-  min-height: 56px;
-  height: 56px;
-  font-size: 10px;
+  height: 64px;
+  font-size: 14px;
 }
 .name {
   margin: 0;
@@ -324,7 +323,7 @@ function admit(e: MouseEvent) {
 .meta {
   margin: 0;
   font-family: var(--font-terminal);
-  font-size: 11px;
+  font-size: 14px;
   letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--color-on-surface-variant);
@@ -338,20 +337,20 @@ function admit(e: MouseEvent) {
   padding: 10px 12px;
   background: var(--color-error-container);
   color: var(--color-on-surface);
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
 }
 .terms {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .terms .data-frag {
-  font-size: 10px;
+  font-size: 13px;
 }
 .note {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-on-surface-variant);
 }
 .name:focus {
@@ -387,39 +386,38 @@ function admit(e: MouseEvent) {
   display: grid;
   gap: 2px;
   font-family: var(--font-terminal);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: .05em;
 }
 .heads {
   margin: 0;
   font-family: var(--font-terminal);
-  font-size: 13px;
+  font-size: 16px;
   letter-spacing: .05em;
   color: var(--color-on-surface);
 }
 .stepper {
   display: grid;
-  grid-template-columns: 64px 1fr 64px;
+  grid-template-columns: 88px 1fr 88px;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 .step {
-  height: 56px;
-  min-height: 56px;
+  height: 72px;
 }
 .n {
   text-align: center;
   font-family: var(--font-command);
-  font-size: 32px;
+  font-size: 40px;
   font-weight: 700;
   color: var(--color-on-surface);
 }
 .admit {
-  min-height: 64px;
+  min-height: 88px;
   height: auto;
   padding: 8px 12px;
-  font-size: 14px;
+  font-size: 20px;
   white-space: normal;
   text-align: center;
   flex-wrap: wrap;
@@ -441,7 +439,7 @@ function admit(e: MouseEvent) {
   align-items: center;
   gap: 6px;
   font-family: var(--font-terminal);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: .05em;
   color: var(--color-status-archived);
@@ -449,7 +447,7 @@ function admit(e: MouseEvent) {
 }
 .bantext {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-on-surface);
 }
 .reveal {
@@ -459,35 +457,33 @@ function admit(e: MouseEvent) {
 .reveal-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
 }
 .pin {
   flex: 1 1 120px;
   min-width: 0;
-  height: 56px;
-  font-size: 22px;
+  height: 64px;
+  font-size: 24px;
   letter-spacing: .3em;
 }
 .reveal-btn {
-  min-height: 56px;
-  height: 56px;
-  font-size: 11px;
+  height: 64px;
+  font-size: 15px;
   flex: 1 1 140px;
 }
 .pin-err {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-error);
 }
 .ban-acts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
 }
 .ban-act {
-  min-height: 56px;
-  height: 56px;
-  font-size: 11px;
+  height: 64px;
+  font-size: 14px;
 }
 .banlist {
   list-style: none;
@@ -501,12 +497,11 @@ function admit(e: MouseEvent) {
 }
 .bannote {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--color-on-surface-variant);
 }
 .more {
   flex-basis: 100%;
-  font-size: 11px;
-  opacity: .85;
+  font-size: 14px;
 }
 </style>

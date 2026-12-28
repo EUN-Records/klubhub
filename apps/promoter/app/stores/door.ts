@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { ApiError } from '~/types/event'
 import type {
-  AddsResponse, CounterKind, CounterOp, DoorAdd, DoorBundle, DoorDevice, DoorDeviceRecord, DoorOp, DoorRejection, DoorSubject,
-  JournalEntry, PinInput, PinResult, PinStatus, RegisteredDevice, SyncResponse,
+  AddsResponse, CounterKind, CounterOp, DoorAdd, DoorBundle, DoorDevice, DoorDeviceRecord, DoorOp, DoorPairing, DoorRejection, DoorSubject,
+  JournalEntry, PairedDevice, PinInput, PinResult, PinStatus, RegisteredDevice, SyncResponse,
 } from '~/types/door'
 import type { Me } from '~/types/session'
 import { apiFetch, toApiError } from '~/utils/api'
@@ -577,14 +577,7 @@ export const useDoorStore = defineStore('door', () => {
    * vault — so an owner can later PROVISION the ban list to this device.
    */
   async function registerDevice(label: string, event: DoorDeviceRecord['event'], org?: string): Promise<DoorDeviceRecord> {
-    const kp = x25519Keypair()
-    let d: RegisteredDevice
-    try {
-      d = await call(() => apiFetch<RegisteredDevice>('/api/v1/door/devices', { method: 'POST', body: { label: label.trim(), public_key: b64url(kp.publicKey) } }))
-      await theKeyVault().save(d.id, kp.privateKey).catch(() => undefined)
-    } finally {
-      wipeBytes(kp.privateKey)
-    }
+    const d = await withNewKey(public_key => apiFetch<RegisteredDevice>('/api/v1/door/devices', { method: 'POST', body: { label: label.trim(), public_key } }))
     const rec: DoorDeviceRecord = { id: d.id, label: d.label, token: d.token, event: { id: event.id, title: event.title, starts_at: event.starts_at } }
     if (org) rec.org_id = org
     writeDevice(rec)
@@ -593,6 +586,33 @@ export const useDoorStore = defineStore('door', () => {
     await loadDeviceFp()
     await fetchDevices().catch(() => undefined)
     return rec
+  }
+
+  /** Make this device's keypair, register its public key with `send`, keep the private key in the device vault. */
+  async function withNewKey<T extends RegisteredDevice>(send: (publicKey: string) => Promise<T>): Promise<T> {
+    const kp = x25519Keypair()
+    try {
+      const d = await call(() => send(b64url(kp.publicKey)))
+      await theKeyVault().save(d.id, kp.privateKey).catch(() => undefined)
+      return d
+    } finally {
+      wipeBytes(kp.privateKey)
+    }
+  }
+
+  /** A one-time code that sets up another phone for an event (staff side). */
+  function createPairing(label: string, eventId: string): Promise<DoorPairing> {
+    return call(() => apiFetch<DoorPairing>('/api/v1/door/pairings', { method: 'POST', body: { label: label.trim(), event_id: eventId } }))
+  }
+
+  /** On the phone: use a code from the DOOR tab. Replaces any earlier door device here, with its cached list and queue. */
+  async function pairDevice(code: string): Promise<void> {
+    const d = await withNewKey(public_key => apiFetch<PairedDevice>('/api/v1/door/pair', { method: 'POST', body: { code, public_key } }))
+    device.value = { id: d.id, label: d.label, token: d.token, event: d.event, org_id: d.org_id }
+    writeDevice(device.value)
+    await wipe('logout')
+    wipedBecause.value = null
+    await loadDeviceFp()
   }
 
   /** Point this browser's device at another event (the next door login wipes the old cache). */
@@ -642,6 +662,6 @@ export const useDoorStore = defineStore('door', () => {
     device, phase, bundle, queue, adds, journal, rejections, syncing, lastSyncAt, offline, syncError, sessionEnded, wipedBecause, ban, banStatus, deviceFp, revealGuard,
     devices, pinStatus, checkins, counters, occ, queued, recent, index,
     init, login, downloadBundle, wipe, logout, checkExpiry, checkIn, counter, undo, addGuest, dismissRejections, sync, startLoop, stopLoop,
-    loadDevice, registerDevice, assignEvent, forgetDevice, hasDeviceKey, loadDeviceFp, revealAttempt, fetchDevices, revokeDevice, setPin, fetchPinStatus,
+    loadDevice, registerDevice, createPairing, pairDevice, assignEvent, forgetDevice, hasDeviceKey, loadDeviceFp, revealAttempt, fetchDevices, revokeDevice, setPin, fetchPinStatus,
   }
 })

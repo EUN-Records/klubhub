@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="scanner" class="scanner" role="dialog" aria-modal="true" aria-labelledby="scan-h" tabindex="-1" @keydown.esc="stop(); emit('close')" @keydown="trapTab">
     <div class="head">
-      <h2 id="scan-h" class="section-lbl" style="margin:0;font-size:11px;">SCAN · {{ express ? 'EXPRESS: A SCAN CHECKS IN' : 'STANDARD: A SCAN OPENS THE CARD' }}</h2>
+      <h2 id="scan-h" class="section-lbl" style="margin:0;">SCAN · {{ express ? 'EXPRESS: A SCAN CHECKS IN' : 'STANDARD: A SCAN OPENS THE CARD' }}</h2>
       <button ref="closeButton" type="button" class="btn-hud btn-hud-ghost close" aria-label="Close scanner" @click="stop(); emit('close')">
         <X style="width:22px;height:22px;" aria-hidden="true" />
       </button>
@@ -238,15 +238,14 @@ onBeforeUnmount(() => {
 .modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
 }
 .big {
-  min-height: 56px;
-  height: 56px;
-  font-size: 11px;
+  height: 64px;
+  font-size: 15px;
 }
 .result {
   position: absolute;
@@ -272,9 +271,8 @@ onBeforeUnmount(() => {
   position: static;
 }
 .close {
-  min-width: 56px;
-  min-height: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
 }
 .frame {
   position: relative;
@@ -299,13 +297,13 @@ onBeforeUnmount(() => {
   margin: 0;
   text-align: center;
   font-family: var(--font-terminal);
-  font-size: 11px;
+  font-size: 14px;
   letter-spacing: .06em;
   color: var(--color-primary);
 }
 .err {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-status-archived);
 }
 .typed {
@@ -318,15 +316,14 @@ onBeforeUnmount(() => {
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: 12px;
 }
 .row .hud-input {
-  height: 56px;
-  font-size: 18px;
+  height: 64px;
+  font-size: 20px;
 }
 .go {
-  min-height: 56px;
-  height: 56px;
-  font-size: 12px;
+  height: 64px;
+  font-size: 15px;
 }
 </style>

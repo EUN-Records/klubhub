@@ -68,7 +68,7 @@ defineExpose({ clear })
   display: grid;
   gap: 14px;
   width: 100%;
-  max-width: 340px;
+  max-width: 420px;
   margin: 0 auto;
   outline: none;
 }
@@ -82,8 +82,8 @@ defineExpose({ clear })
   gap: 12px;
 }
 .dot {
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
   border: 1px solid var(--color-primary-dim);
 }
 .dot.on {
@@ -93,19 +93,18 @@ defineExpose({ clear })
 .err {
   margin: 0;
   text-align: center;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-error);
 }
 .keys {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
 }
 .key {
-  height: 64px;
-  min-height: 64px;
+  height: clamp(64px, 10.5dvh, 84px);
   font-family: var(--font-command);
-  font-size: 24px;
+  font-size: 30px;
   color: var(--color-on-surface);
 }
 </style>
