@@ -2,7 +2,10 @@ package gig
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -10,7 +13,17 @@ import (
 
 // CalendarConfig holds configuration for calendar generation.
 type CalendarConfig struct {
-	Secret string
+	// BusyOnly lists the days that are taken and nothing else: no event,
+	// place, fee or promoter.
+	BusyOnly bool
+}
+
+// busyToken derives the secret of the busy-only link. It is one-way: whoever
+// holds the busy-only link cannot work out the full one.
+func busyToken(secret []byte) string {
+	mac := hmac.New(sha256.New, secret)
+	mac.Write([]byte("calendar-busy-only"))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // GenerateCalendar generates an RFC 5545 compliant iCal VCALENDAR string
@@ -30,6 +43,12 @@ func GenerateCalendar(ctx context.Context, gigSvc *Service, config CalendarConfi
 
 	for _, gig := range gigs {
 		if gig.Status == GigStatusCancelled {
+			continue
+		}
+
+		if config.BusyOnly {
+			fmt.Fprintf(&sb, "BEGIN:VEVENT\r\nUID:%s@klubhub\r\nDTSTART;VALUE=DATE:%s\r\nSUMMARY:Busy\r\nEND:VEVENT\r\n",
+				gig.ID, gig.Date.In(time.UTC).Format("20060102"))
 			continue
 		}
 

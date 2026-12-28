@@ -795,7 +795,8 @@ export function doorPinStatus(eventId: string): PinStatus {
 
 /** Door login: returns the session id for the mock cookie. */
 export function doorLogin(b: { device_token?: string, event_id?: string, pin?: string }): { session: string, expires_at: string } {
-  const d = doorDevices.find(x => x.token === b?.device_token && !x.revoked_at)
+  const d = doorDevices.find(x => x.token === b?.device_token)
+  if (d?.revoked_at) throw createError({ statusCode: 401, data: { error: 'device_revoked' } })
   const pin = String(b?.pin ?? '').trim()
   if (!d || !/^\d{6}$/.test(pin) || pin === MOCK_BAD_PIN || !events.some(e => e.id === b.event_id)) throw unauthorized()
   const staff = doorPins.get(b.event_id!)?.staff

@@ -375,17 +375,27 @@ describe('useGigStore', () => {
     });
   });
 
-  describe('generateICalUrl', () => {
-    it('embeds the configured ical secret', () => {
-      const store = setup('s3cr3t');
-      expect(store.generateICalUrl()).toBe('/api/v1/gigs/calendar.ics?secret=s3cr3t');
+  describe('calendar link', () => {
+    it('loads the current link and replaces it on request', async () => {
+      const store = setup();
+      mockFetch.mockResolvedValueOnce({ full: '', busy: '' });
+      await store.fetchCalendarLink();
+      expect(mockFetch).toHaveBeenLastCalledWith('/api/v1/gigs/calendar-link');
+      expect(store.calendarLink).toEqual({ full: '', busy: '' });
+
+      mockFetch.mockResolvedValueOnce({ full: '/f', busy: '/b' });
+      await store.newCalendarLink();
+      expect(mockFetch).toHaveBeenLastCalledWith('/api/v1/gigs/calendar-link', { method: 'POST' });
+      expect(store.calendarLink).toEqual({ full: '/f', busy: '/b' });
     });
 
-    it('falls back to an empty secret', () => {
-      vi.stubGlobal('useRuntimeConfig', () => ({ public: {} }));
-      setActivePinia(createPinia());
-      const store = useGigStore();
-      expect(store.generateICalUrl()).toBe('/api/v1/gigs/calendar.ics?secret=');
+    it('keeps the old link when a new one could not be made', async () => {
+      const store = setup();
+      mockFetch.mockResolvedValueOnce({ full: '/f', busy: '/b' });
+      await store.fetchCalendarLink();
+      mockFetch.mockRejectedValueOnce(new Error('boom'));
+      await expect(store.newCalendarLink()).rejects.toThrow('boom');
+      expect(store.calendarLink).toEqual({ full: '/f', busy: '/b' });
     });
   });
 

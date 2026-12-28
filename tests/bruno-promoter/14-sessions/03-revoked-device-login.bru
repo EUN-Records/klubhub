@@ -24,5 +24,5 @@ body:json {
 
 assert {
   res.status: eq 401
-  res.body.error: eq invalid_credentials
+  res.body.error: eq device_revoked
 }

@@ -169,8 +169,13 @@ func TestRevokedDeviceAndExpiredPINAreRefused(t *testing.T) {
 	if err := svc.RevokeDoorDevice(ctx, owner, device.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.DoorLogin(ctx, device.Token, event, pin); !errors.Is(err, identity.ErrInvalidCredentials) {
-		t.Fatalf("a revoked device must be refused, got %v", err)
+	for _, p := range []string{pin, ""} {
+		if _, err := svc.DoorLogin(ctx, device.Token, event, p); !errors.Is(err, identity.ErrDeviceRevoked) {
+			t.Fatalf("a revoked device must be told so (pin %q), got %v", p, err)
+		}
+	}
+	if _, err := svc.DoorLogin(ctx, fake.Cookie, event, ""); !errors.Is(err, identity.ErrInvalidCredentials) {
+		t.Fatalf("an unregistered device must learn nothing, got %v", err)
 	}
 }
 
@@ -206,6 +211,12 @@ func TestDoorLoginErrorResponses(t *testing.T) {
 	for range 3 {
 		login(wrong)
 	}
+	// The door app's "am I revoked?" check must not use up a PIN try.
+	for range 5 {
+		if w, out := login(""); w.Code != http.StatusUnauthorized || out["error"] != "invalid_credentials" {
+			t.Fatalf("empty PIN: %d %v", w.Code, out)
+		}
+	}
 	w, out := login(wrong)
 	if w.Code != http.StatusTooManyRequests || out["error"] != "pin_locked" || w.Header().Get("Retry-After") != "900" {
 		t.Fatalf("locked: %d %v %q", w.Code, out, w.Header().Get("Retry-After"))
@@ -216,6 +227,12 @@ func TestDoorLoginErrorResponses(t *testing.T) {
 	c.t = c.t.Add(2 * time.Hour)
 	if w, out := login(pin); w.Code != http.StatusUnauthorized || out["error"] != "pin_expired" {
 		t.Fatalf("expired: %d %v", w.Code, out)
+	}
+	if err := svc.RevokeDoorDevice(ctx, owner, device.ID); err != nil {
+		t.Fatal(err)
+	}
+	if w, out := login(""); w.Code != http.StatusUnauthorized || out["error"] != "device_revoked" {
+		t.Fatalf("revoked: %d %v", w.Code, out)
 	}
 }
 

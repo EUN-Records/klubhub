@@ -224,7 +224,7 @@ Setup is provisioning, **not** rotation. Rotating via setup replaces credentials
 | Secret | Procedure |
 |---|---|
 | `TOKEN_ENCRYPTION_KEY` | Replacing makes stored OAuth tokens unreadable. Reauthorize affected accounts before rotating, or migrate tokens using a script that decrypts with the old key and re-encrypts with the new one. Retain the old key with the backup until verified. |
-| `ICAL_SECRET` | Invalidates existing calendar and booking URLs. Update subscribers after rotation. |
+| `ICAL_SECRET` | Invalidates existing booking URLs, and calendar URLs unless the DJ made their own link in the app. Update subscribers after rotation. |
 | `POSTGRES_PASSWORD` | Update both the secret file and the `ALTER USER` inside the running database. Restart the API so it picks up the new credential. |
 | `garage_admin_token` | Rotate through `docker compose exec storage /garage admin token rotate ...`. Update the secret file and the admin CLI invoker. |
 | `garage_rpc_secret` | Requires restarting Garage. Schedule a short maintenance window. |

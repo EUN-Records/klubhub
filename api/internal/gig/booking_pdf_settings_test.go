@@ -28,6 +28,11 @@ func (s *bookingSettingsFixture) GetOrCreate(context.Context) (*settings.UserSet
 	return s.value, s.err
 }
 
+func (s *bookingSettingsFixture) CalendarToken(context.Context) (string, error) { return "", s.err }
+func (s *bookingSettingsFixture) NewCalendarToken(context.Context) (string, error) {
+	return "", s.err
+}
+
 type bookingRendererService struct {
 	stubServiceIface
 	gig    *Gig

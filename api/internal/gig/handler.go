@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -56,6 +57,8 @@ type ServiceIface interface {
 // settingsRepoIface reads the existing server-side settings singleton.
 type settingsRepoIface interface {
 	GetOrCreate(context.Context) (*settings.UserSettings, error)
+	CalendarToken(context.Context) (string, error)
+	NewCalendarToken(context.Context) (string, error)
 }
 
 // NewHandler creates a Handler backed by the given service. The icalSecret
@@ -77,7 +80,11 @@ func NewHandler(svc ServiceIface, icalSecret string, settingsRepo settingsRepoIf
 // secret using a constant-time comparison. Empty bearers and the
 // historical placeholder "ICAL_SECRET" both fail.
 func (h *Handler) validateICalSecret(provided string) bool {
-	if provided == "" || len(h.icalSecret) == 0 {
+	return secretMatches(provided, h.icalSecret)
+}
+
+func secretMatches(provided string, want []byte) bool {
+	if provided == "" || len(want) == 0 {
 		return false
 	}
 	// Reject the legacy placeholder literal that the previous broken
@@ -85,7 +92,7 @@ func (h *Handler) validateICalSecret(provided string) bool {
 	if subtle.ConstantTimeCompare([]byte(provided), []byte("ICAL_SECRET")) == 1 {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(provided), h.icalSecret) == 1
+	return subtle.ConstantTimeCompare([]byte(provided), want) == 1
 }
 
 // Routes returns an http.Handler with all gig routes registered.
@@ -96,6 +103,8 @@ func (h *Handler) Routes() http.Handler {
 	r.Post("/", h.handleCreateGig)
 	r.Get("/autocomplete", h.handleAutocomplete)
 	r.Get("/calendar.ics", h.handleCalendarICS)
+	r.Get("/calendar-link", h.handleGetCalendarLink)
+	r.Post("/calendar-link", h.handleNewCalendarLink)
 	r.Get("/{id}", h.handleGetGig)
 	r.Put("/{id}", h.handleUpdateGig)
 	r.Delete("/{id}", h.handleDeleteGig)
@@ -414,17 +423,23 @@ func (h *Handler) handleAutocomplete(w http.ResponseWriter, r *http.Request) {
 
 // handleCalendarICS returns an RFC 5545 compliant iCal feed.
 //
-// Auth: a high-entropy shared secret (config.ICALSecret) must be supplied
-// via the `secret` query parameter. Comparison is constant-time; the
-// legacy "ICAL_SECRET" placeholder is explicitly rejected.
+// Auth: the `secret` query parameter must be the current link's secret (the
+// full feed) or the one derived from it (busy-only feed). Comparison is
+// constant-time; the legacy "ICAL_SECRET" placeholder is explicitly rejected.
 func (h *Handler) handleCalendarICS(w http.ResponseWriter, r *http.Request) {
-	secret := r.URL.Query().Get("secret")
-	if !h.validateICalSecret(secret) {
+	want, err := h.calendarSecret(r.Context())
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, "could not check the calendar link")
+		return
+	}
+	got := r.URL.Query().Get("secret")
+	busyOnly := secretMatches(got, []byte(busyToken(want)))
+	if !busyOnly && !secretMatches(got, want) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
-	calendar, err := h.svc.GenerateCalendar(r.Context(), CalendarConfig{Secret: secret})
+	calendar, err := h.svc.GenerateCalendar(r.Context(), CalendarConfig{BusyOnly: busyOnly})
 	if err != nil {
 		h.writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -435,9 +450,63 @@ func (h *Handler) handleCalendarICS(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(calendar))
 }
 
+// calendarSecret is the DJ's own link secret, or config.ICALSecret until they
+// first ask for a new link.
+func (h *Handler) calendarSecret(ctx context.Context) ([]byte, error) {
+	if h.settingsRepo == nil {
+		return h.icalSecret, nil
+	}
+	token, err := h.settingsRepo.CalendarToken(ctx)
+	if err != nil || token == "" {
+		return h.icalSecret, err
+	}
+	return []byte(token), nil
+}
+
+// handleGetCalendarLink returns the paths of the full and the busy-only feed,
+// both empty while there is no link yet. A feed that still runs on
+// config.ICALSecret counts as none: that secret never goes to a browser.
+func (h *Handler) handleGetCalendarLink(w http.ResponseWriter, r *http.Request) {
+	if h.settingsRepo == nil {
+		h.writeError(w, http.StatusInternalServerError, "calendar link settings unavailable")
+		return
+	}
+	token, err := h.settingsRepo.CalendarToken(r.Context())
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, "could not load the calendar link")
+		return
+	}
+	h.writeCalendarLink(w, token)
+}
+
+// handleNewCalendarLink makes a new link; every older one stops working.
+func (h *Handler) handleNewCalendarLink(w http.ResponseWriter, r *http.Request) {
+	if h.settingsRepo == nil {
+		h.writeError(w, http.StatusInternalServerError, "calendar link settings unavailable")
+		return
+	}
+	token, err := h.settingsRepo.NewCalendarToken(r.Context())
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, "could not make a new calendar link")
+		return
+	}
+	h.writeCalendarLink(w, token)
+}
+
+func (h *Handler) writeCalendarLink(w http.ResponseWriter, token string) {
+	link := map[string]string{"full": "", "busy": ""}
+	if token != "" {
+		const feed = "/api/v1/gigs/calendar.ics?secret="
+		link["full"] = feed + url.QueryEscape(token)
+		link["busy"] = feed + busyToken([]byte(token))
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	h.writeJSON(w, http.StatusOK, link)
+}
+
 // handleGetBookingPDF returns a booking confirmation PDF for a confirmed gig.
 //
-// Auth: see handleCalendarICS — constant-time compare against
+// Auth: constant-time compare against
 // config.ICALSecret; legacy "ICAL_SECRET" placeholder rejected.
 func (h *Handler) handleGetBookingPDF(w http.ResponseWriter, r *http.Request) {
 	secret := r.URL.Query().Get("secret")

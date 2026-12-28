@@ -364,9 +364,16 @@ export const useGigStore = defineStore('gig', () => {
     }
   }
 
-  function generateICalUrl(): string {
-    const secret = useRuntimeConfig().public.icalSecret || ''
-    return `/api/v1/gigs/calendar.ics?secret=${secret}`
+  // Paths of the calendar feeds; '' until a link was made.
+  const calendarLink = ref<{ full: string; busy: string } | null>(null)
+
+  async function fetchCalendarLink(): Promise<void> {
+    calendarLink.value = await $fetch<{ full: string; busy: string }>('/api/v1/gigs/calendar-link')
+  }
+
+  /** Make a new link; every older calendar link stops working. */
+  async function newCalendarLink(): Promise<void> {
+    calendarLink.value = await $fetch<{ full: string; busy: string }>('/api/v1/gigs/calendar-link', { method: 'POST' })
   }
 
   function setFilter(key: keyof GigFilter, value: string | number | null): void {
@@ -407,7 +414,9 @@ export const useGigStore = defineStore('gig', () => {
     linkTracklist,
     unlinkTracklist,
     fetchGigsAutocomplete,
-    generateICalUrl,
+    calendarLink,
+    fetchCalendarLink,
+    newCalendarLink,
     setFilter,
     clearFilters,
   };

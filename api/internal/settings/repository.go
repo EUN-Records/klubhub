@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -126,6 +127,27 @@ func (r *Repository) Update(ctx context.Context, req UpdateSettingsRequest) (*Us
 		return nil, ErrConflict
 	}
 	return us, err
+}
+
+// CalendarToken returns the calendar feed secret, "" if none was made yet.
+// It is not part of UserSettings, so GET /settings never returns it.
+func (r *Repository) CalendarToken(ctx context.Context) (string, error) {
+	var token string
+	err := r.pool.QueryRow(ctx, `SELECT calendar_token FROM user_settings WHERE deleted_at IS NULL LIMIT 1`).Scan(&token)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return token, err
+}
+
+// SetCalendarToken replaces the calendar feed secret. updated_at stays, so an
+// open settings form can still be saved.
+func (r *Repository) SetCalendarToken(ctx context.Context, token string) error {
+	if _, err := r.GetOrCreate(ctx); err != nil {
+		return err
+	}
+	_, err := r.pool.Exec(ctx, `UPDATE user_settings SET calendar_token = $1 WHERE deleted_at IS NULL`, token)
+	return err
 }
 
 // scanOne collects the first row from rows into a UserSettings struct.

@@ -6,6 +6,7 @@ import type { Gig } from '../types/gig'
 import GigStatsCards from '../components/gig/GigStatsCards.vue'
 import GigListRow from '../components/gig/GigListRow.vue'
 import GigCalendarView from '../components/gig/GigCalendarView.vue'
+import GigCalendarLink from '../components/gig/GigCalendarLink.vue'
 import GigFormDialog from '../components/gig/GigFormDialog.vue'
 import RaEventImport from '../components/gig/RaEventImport.vue'
 import { useFeatures } from '../composables/useFeatures'
@@ -64,15 +65,11 @@ function onGigClickFromCalendar(gig: Gig) {
 
 const { isDemo, downloadCalendar } = useDemo()
 
-async function copyICalUrl() {
-  if (isDemo) return downloadCalendar().catch((e) => console.warn('Calendar download failed:', e))
-  const url = gigStore.generateICalUrl()
-  try {
-    await navigator.clipboard.writeText(`${window.location.origin}${url}`)
-    alert('iCal feed URL copied to clipboard!')
-  } catch (e) {
-    console.error('Failed to copy iCal URL:', e)
-  }
+const showCalendarLink = ref(false)
+
+function onCalendar() {
+  if (isDemo) void downloadCalendar().catch((e) => console.warn('Calendar download failed:', e))
+  else showCalendarLink.value = !showCalendarLink.value
 }
 
 // Filter handlers
@@ -105,11 +102,12 @@ function clearFilters() {
         <button
           class="btn-hud btn-hud-ghost"
           style="padding:0 14px;"
-          :title="isDemo ? DEMO_ICAL_HINT : 'Copy iCal feed URL'"
-          @click="copyICalUrl"
+          :title="isDemo ? DEMO_ICAL_HINT : 'Show your gigs in another calendar'"
+          :aria-expanded="isDemo ? undefined : showCalendarLink"
+          @click="onCalendar"
         >
           <Download style="width:12px;height:12px;" aria-hidden="true" />
-          EXPORT ICAL
+          {{ isDemo ? 'EXPORT ICAL' : 'CALENDAR LINK' }}
         </button>
         <button
           class="btn-hud btn-hud-cta"
@@ -124,6 +122,8 @@ function clearFilters() {
 
     <!-- Scrollable body -->
     <div class="page-body">
+
+      <GigCalendarLink v-if="showCalendarLink" />
 
       <!-- Stats row -->
       <GigStatsCards />

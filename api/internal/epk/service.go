@@ -11,6 +11,7 @@ import (
 
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
+	"github.com/klubhub/dj/api/internal/platform/imagemeta"
 	"github.com/klubhub/dj/api/internal/settings"
 	"github.com/minio/minio-go/v7"
 )
@@ -233,6 +234,11 @@ func (s *Service) UploadPhoto(ctx context.Context, data []byte, mimeType string)
 		ext = "png"
 	}
 
+	// The photo goes to press and promoters: drop GPS position and other metadata.
+	if data, err = imagemeta.Strip(data); err != nil {
+		return "", ErrInvalidMIME
+	}
+
 	// Store in Garage through S3.
 	key := fmt.Sprintf("epk/photos/%s.%s", uuid.New().String(), ext)
 	if err := s.storage.PutObject(ctx, storageBucket, key, bytes.NewReader(data), int64(len(data)), mt.String()); err != nil {
@@ -285,6 +291,11 @@ func (s *Service) UploadStagePlot(ctx context.Context, data []byte, mimeType str
 	ext := "jpg"
 	if mt.String() == "image/png" {
 		ext = "png"
+	}
+
+	data, err := imagemeta.Strip(data)
+	if err != nil {
+		return "", ErrInvalidMIME
 	}
 
 	key := fmt.Sprintf("epk/stage-plot/%s.%s", uuid.New().String(), ext)

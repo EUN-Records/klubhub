@@ -8,9 +8,18 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Upgrade notes
 
-- Upgrade from `v1.4.0`. Migrations 042–045 run on start; after them,
+- Upgrade from `v1.4.0`. Migrations 042–046 run on start; after them,
   `./klubhub rollback` to `v1.4.0` works, but going back to `v1.3.1` or older
   breaks the gig list and adding do-not-contact entries.
+- On the first start, hidden metadata is removed from the photos and post
+  images already in storage. This runs once, in the background.
+- Existing calendar links keep working until you make a new one under
+  Gigs → CALENDAR LINK → NEW LINK.
+
+### Added
+
+- Gigs: CALENDAR LINK copies a full or a busy-only calendar link. NEW LINK
+  replaces both, and older links stop working.
 
 ### Changed
 
@@ -41,6 +50,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
   Escape in the venue or contact list closes only that list.
 - Riders: past gigs are listed even when there are upcoming ones, failed loads
   are reported, and RETRY works.
+- Press photos, stage plots and post images are stored without location, camera
+  and other hidden metadata. The image itself is not re-compressed.
+- Gigs: the calendar button copied a link that did not work.
+- Promoter door: a revoked phone erases its guest list, key and unsent actions
+  the next time it is online with the door page open.
 
 ## [1.4.0] - 2026-12-22
 

@@ -1,36 +1,14 @@
 <script setup lang="ts">
-import { useGigStore } from '../../stores/gig'
 import { useInvoiceStore, toFinanceError } from '../../stores/invoice'
 import { isActiveInvoice } from '../../utils/invoiceDisplay'
 import type { Gig } from '../../types/gig'
-import { DEMO_ICAL_HINT, useDemo } from '../../composables/useDemo'
 
 const props = defineProps<{
   gig: Gig
 }>()
 
-const gigStore = useGigStore()
 const toastMessage = ref('')
 const showToast = ref(false)
-
-const { isDemo, downloadCalendar } = useDemo()
-
-async function copyICalUrl() {
-  if (isDemo) return downloadCalendar().catch(() => flash('Calendar download failed'))
-  const url = gigStore.generateICalUrl()
-  try {
-    await navigator.clipboard.writeText(
-      `${window.location.origin}${url}`
-    )
-    toastMessage.value = 'iCal feed URL copied!'
-    showToast.value = true
-    setTimeout(() => (showToast.value = false), 2000)
-  } catch {
-    toastMessage.value = 'Failed to copy URL'
-    showToast.value = true
-    setTimeout(() => (showToast.value = false), 2000)
-  }
-}
 
 // ── Invoice: open the gig's active invoice, or start one preset to this gig ──
 const invoiceStore = useInvoiceStore()
@@ -82,13 +60,6 @@ async function downloadPdf() {
 
 <template>
   <div style="display:flex;gap:6px;align-items:center;">
-    <button
-      class="btn-hud btn-hud-xs"
-      :title="isDemo ? DEMO_ICAL_HINT : 'Copy iCal feed URL'"
-      @click="copyICalUrl"
-    >
-      ICAL
-    </button>
     <button
       v-if="canInvoice"
       type="button"

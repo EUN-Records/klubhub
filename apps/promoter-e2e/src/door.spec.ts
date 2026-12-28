@@ -248,6 +248,22 @@ test.describe('offline door (mock API)', () => {
     await expect(page.getByTestId('door-toast')).toContainText(`Ada Toast ${t} · 1 IN`);
   });
 
+  test('a revoked door phone erases its guest list', async ({ page }) => {
+    test.setTimeout(90_000); // the door asks the server every 15 s
+    const t = tag();
+    const { staffPin } = await prepare(page, t);
+    await openDoor(page, staffPin);
+    const id = await page.evaluate(() => JSON.parse(localStorage.getItem('klubhub-door-device')!).id as string);
+    expect((await page.request.delete(`/api/v1/door/devices/${id}`, { headers: CSRF })).ok()).toBe(true);
+
+    await expect(page.getByText('A manager revoked this device, so it forgot the guest list')).toBeVisible({ timeout: 35_000 });
+    await expect(page.getByLabel('Search guests and tickets')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('klubhub-door-device'))).toBeNull();
+    await page.reload();
+    await hydrated(page);
+    await expect(page.getByRole('heading', { name: 'THIS BROWSER IS NOT A DOOR DEVICE YET' })).toBeVisible();
+  });
+
   test('LOG OUT asks first, and a locked or expired PIN says so', async ({ page }) => {
     const t = tag();
     const { staffPin } = await prepare(page, t);

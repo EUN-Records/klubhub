@@ -93,6 +93,8 @@ func fail(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "event_purged"})
 	case errors.Is(err, ErrPINExpired):
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "pin_expired"})
+	case errors.Is(err, ErrDeviceRevoked):
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "device_revoked"})
 	case errors.As(err, &perr):
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid", "field": perr.Field, "problem": perr.Problem})
 	case errors.Is(err, ErrTOTPRequired):

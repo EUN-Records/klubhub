@@ -89,7 +89,7 @@ Setup is idempotent provisioning, not a rotation tool. Deleting `.local/prod` an
 Rotate on the host through a controlled maintenance procedure, not by editing or replacing `/run/secrets` inside a container. Back up the original secret securely, preserve restrictive file permissions, update the relevant service's credential state, and recreate affected containers so file mounts and processes pick up the change.
 
 - **Token encryption key:** replacing `TOKEN_ENCRYPTION_KEY` makes previously encrypted OAuth tokens unreadable. Plan reauthorization or a token migration before switching; retain the old key with matching backups.
-- **Calendar secret:** replacing `ICAL_SECRET` invalidates existing calendar and booking links. Update subscribers after the change.
+- **Calendar secret:** the DJ replaces a leaked calendar link in the app: Gigs → CALENDAR LINK → NEW LINK. Replacing `ICAL_SECRET` invalidates booking links, and calendar links only where no link was made in the app. Update subscribers after the change.
 - **Postgres password:** updating the secret file does not rotate the password inside an existing database. Coordinate the database change and API credentials.
 - **Garage credentials:** rotate keys/tokens through Garage's supported administration flow, update their private files and configuration, verify object access, then revoke old credentials.
 - **Plunk credentials:** the API bearer token (`PLUNK_API_KEY`) and the project API key live in `secrets/email.env`. Rotation requires replacing the value, restarting the API container, and verifying transactional email delivery against a test message (an invoice issuance creates a real `email_messages` row). Old tokens can be revoked on the Plunk side once the new one is verified.

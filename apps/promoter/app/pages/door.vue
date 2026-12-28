@@ -339,6 +339,7 @@ const WIPED: Record<string, string> = {
   logout: 'Logged out. Nothing from the guest list is left on this device.',
   session: 'The door session ended, so this device forgot the guest list. Enter a new PIN to continue.',
   event: 'The night is over, so this device forgot the guest list.',
+  revoked: 'A manager revoked this device, so it forgot the guest list and any door actions it had not sent yet.',
 }
 const REJECTION_HELP = 'These were not saved. Check with a manager before letting these guests in again.'
 /** Every rejection is an erased event (P2.5): nothing the door can fix. */
@@ -358,6 +359,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
 
     <main v-else-if="phase === 'unprepared'" class="center narrow">
       <h1 class="title">DOOR</h1>
+      <p v-if="wipedBecause" role="status" class="glass notice">{{ WIPED[wipedBecause] }}</p>
       <section class="glass panel">
         <h2 class="section-lbl" style="margin:0 0 8px;">THIS BROWSER IS NOT A DOOR DEVICE YET</h2>
         <p style="margin:0 0 10px;font-size:15px;">
@@ -420,7 +422,7 @@ const rejectionHelp = computed(() => (rejections.value.length && rejections.valu
         <section v-if="sessionEnded" class="glass panel accent-bar-failed" aria-labelledby="ended-h">
           <h2 id="ended-h" class="section-lbl" style="margin:0 0 6px;">DOOR SESSION ENDED</h2>
           <p style="margin:0 0 10px;font-size:14px;">
-            The PIN window closed or this device was revoked. {{ queued }} door actions are kept and sync after you log in again with a new PIN.
+            The PIN window closed. {{ queued }} door actions are kept and sync after you log in again with a new PIN.
           </p>
           <template v-if="relogin">
             <p v-if="!isOnline" role="status" class="offline-hint">OFFLINE · CONNECT TO LOG IN</p>

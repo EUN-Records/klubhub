@@ -190,7 +190,7 @@ const lockLine = (s: PinWindow | null | undefined) =>
 
 // ---------------------------------------------------------------- devices
 async function revoke(d: { id: string, label: string }) {
-  if (!window.confirm(`Revoke ${d.label}? It is logged out of the door and cannot log in again.`)) return
+  if (!window.confirm(`Revoke ${d.label}? It is logged out and cannot log in again. The next time it is online it erases its guest list and any door actions it has not sent yet.`)) return
   busy.value = `revoke-${d.id}`
   try {
     await store.revokeDevice(d.id)
