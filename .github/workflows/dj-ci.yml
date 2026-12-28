@@ -57,9 +57,17 @@ jobs:
   # must be valid PDF/A-3b, and KoSIT (schema + schematron) must accept every
   # generated XML, including the XML embedded in the PDFs.
   einvoice-golden:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      # The generator runs natively on both; the veraPDF image is amd64 only.
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.runner == 'ubuntu-24.04-arm'
+        with: { platforms: amd64 }
       - uses: actions/setup-go@v5
         with: { go-version-file: api/go.mod, cache-dependency-path: api/go.sum }
       # pdfdetach extracts the XML embedded in the Factur-X PDFs.

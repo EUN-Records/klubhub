@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,6 +55,9 @@ type storageIface interface {
 	PutObject(ctx context.Context, bucketName, objectName string, reader io.Reader, size int64, opts minio.PutObjectOptions) (minio.UploadInfo, error)
 	PresignedGetObject(ctx context.Context, bucketName, objectName string, expiry time.Duration, reqParams map[string]string) (string, error)
 }
+
+// artworkLinkExpiry is how long a cover link works; reads renew it.
+const artworkLinkExpiry = 7 * 24 * time.Hour
 
 // NewService creates a new Service with the given dependencies
 func NewService(repo tracklistRepoIface, storage storageIface, artwork artworkServiceIface, config ServiceConfig) *Service {
@@ -139,7 +144,31 @@ func (s *Service) Upload(ctx context.Context, filename string, body []byte, size
 
 // GetWithTracks returns a tracklist with its tracks
 func (s *Service) GetWithTracks(ctx context.Context, id uuid.UUID) (*Tracklist, []Track, error) {
-	return s.repo.Get(ctx, id)
+	tl, tracks, err := s.repo.Get(ctx, id)
+	s.signArtwork(ctx, tracks)
+	return tl, tracks, err
+}
+
+// signArtwork renews the link of every cover kept in our own storage. The
+// saved link expires after artworkLinkExpiry; links to other sites stay as
+// they are.
+func (s *Service) signArtwork(ctx context.Context, tracks []Track) {
+	if s.storage == nil || s.config.StorageBucket == "" {
+		return
+	}
+	for i := range tracks {
+		u, err := url.Parse(tracks[i].ArtworkURL)
+		if err != nil {
+			continue
+		}
+		key, ours := strings.CutPrefix(u.Path, "/"+s.config.StorageBucket+"/")
+		if !ours || !strings.HasPrefix(key, "cover-art/") {
+			continue
+		}
+		if signed, err := s.storage.PresignedGetObject(ctx, s.config.StorageBucket, key, artworkLinkExpiry, nil); err == nil {
+			tracks[i].ArtworkURL = signed
+		}
+	}
 }
 
 // List returns all tracklists
@@ -182,7 +211,7 @@ func (s *Service) ReorderTracks(ctx context.Context, tracklistID uuid.UUID, ids 
 	if err := s.repo.ReorderTracks(ctx, tracklistID, ids); err != nil {
 		return nil, err
 	}
-	_, tracks, err := s.repo.Get(ctx, tracklistID)
+	_, tracks, err := s.GetWithTracks(ctx, tracklistID)
 	return tracks, err
 }
 
@@ -196,7 +225,7 @@ func (s *Service) UpdateTrack(ctx context.Context, tracklistID, trackID uuid.UUI
 		return nil, err
 	}
 	// Get the updated track
-	_, tracks, err := s.repo.Get(ctx, tracklistID)
+	_, tracks, err := s.GetWithTracks(ctx, tracklistID)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +257,7 @@ func (s *Service) SaveManualArtwork(ctx context.Context, tracklistID, trackID uu
 		// Use the configured Garage public endpoint via S3 signing. Never
 		// hard-code the legacy MinIO port; it breaks Garage deployments.
 		artworkURL, err := s.storage.PresignedGetObject(
-			ctx, s.config.StorageBucket, objectName, 7*24*time.Hour, nil,
+			ctx, s.config.StorageBucket, objectName, artworkLinkExpiry, nil,
 		)
 		if err != nil {
 			return fmt.Errorf("presign manual artwork: %w", err)

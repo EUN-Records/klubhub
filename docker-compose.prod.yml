@@ -69,8 +69,6 @@ services:
   # publishes no port and only the app container can reach it. Pinned by digest.
   einvoice:
     image: gflohr/e-invoice-eu:slim@sha256:c5d7f966d604661de7c4b55bf33d08c8d489ecc228e92b82e4f3f51e9dbb9664
-    # Published for amd64 only; Apple Silicon runs it under emulation.
-    platform: linux/amd64
     restart: unless-stopped
     networks: [ internal ]
     read_only: true

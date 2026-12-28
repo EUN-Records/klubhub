@@ -28,10 +28,15 @@ type putObjectCall struct {
 	bucket, objectName string
 	size               int64
 	contentType        string
+	body               string
 }
 
 func (f *fakeStorage) PutObject(ctx context.Context, bucketName, objectName string, reader io.Reader, size int64, opts minio.PutObjectOptions) (minio.UploadInfo, error) {
-	f.putObjectCalls = append(f.putObjectCalls, putObjectCall{bucketName, objectName, size, opts.ContentType})
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		return minio.UploadInfo{}, err
+	}
+	f.putObjectCalls = append(f.putObjectCalls, putObjectCall{bucketName, objectName, size, opts.ContentType, string(body)})
 	if f.putErr != nil {
 		return minio.UploadInfo{}, f.putErr
 	}
@@ -116,6 +121,9 @@ func TestArtworkCache_CacheKeyIsDeterministicAndNamespaced(t *testing.T) {
 	}
 	if call.size != int64(len("jpeg-bytes")) {
 		t.Errorf("size = %d, want %d", call.size, len("jpeg-bytes"))
+	}
+	if call.body != "jpeg-bytes" {
+		t.Errorf("stored %q, want the downloaded image", call.body)
 	}
 	if call.contentType != "image/jpeg" {
 		t.Errorf("contentType = %q, want image/jpeg", call.contentType)

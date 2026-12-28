@@ -660,6 +660,8 @@ backup_stack() { # snapshot data + secrets before an update pulls new images
     if dj_compose cp storage:/data/. "$tmp/data" 2>/dev/null; then
       tar -czf "$dir/dj-garage-data.tar.gz" -C "$tmp" data
       ok "Garage storage copied"
+    elif [[ "${BACKUP_ONLY:-0}" == 1 ]]; then
+      rm -rf "$tmp"; die "Garage storage could not be copied: this backup has no files."
     else
       warn "Garage data could not be copied; the update continues without it."
     fi
