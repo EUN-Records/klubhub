@@ -1,7 +1,10 @@
 package epk_test
 
 import (
+	"bytes"
 	"context"
+	"image"
+	"image/jpeg"
 	"io"
 	"testing"
 	"time"
@@ -95,8 +98,15 @@ func newTestService(repo *mockRepo, stor *mockStorage, settingsSvc *mockSettings
 
 // makeJPEG returns a minimal valid JPEG byte slice (SOI + EOI markers).
 func makeJPEG() []byte {
-	return []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00,
-		0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9}
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 8, 8)), nil)
+	return b.Bytes()
+}
+
+// makeGPSJPEG is makeJPEG with an Exif segment that holds "GPS-SECRET".
+func makeGPSJPEG() []byte {
+	exif := "\xFF\xE1\x00\x12Exif\x00\x00GPS-SECRET"
+	return append([]byte("\xFF\xD8"+exif), makeJPEG()[2:]...)
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
@@ -154,6 +164,22 @@ func TestService_UploadPhoto_OK(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, path)
 	assert.Contains(t, path, "epk/photos/")
+}
+
+// Uploaded photos and stage plots must not carry the place they were taken.
+func TestService_UploadsDropGPSMetadata(t *testing.T) {
+	stor := &mockStorage{}
+	svc := newTestService(&mockRepo{content: &EPKContent{PhotoPaths: []string{}}}, stor, &mockSettingsSvc{})
+
+	_, err := svc.UploadPhoto(context.Background(), makeGPSJPEG(), "image/jpeg")
+	require.NoError(t, err)
+	_, err = svc.UploadStagePlot(context.Background(), makeGPSJPEG(), "image/jpeg")
+	require.NoError(t, err)
+
+	require.Len(t, stor.putData, 2)
+	for key, data := range stor.putData {
+		assert.NotContains(t, string(data), "GPS-SECRET", key)
+	}
 }
 
 // TestService_UploadPhoto_LimitExceeded verifies ErrPhotoLimitExceeded is returned at 20 photos.

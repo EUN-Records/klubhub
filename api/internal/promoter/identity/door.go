@@ -30,6 +30,11 @@ const (
 // ErrInvalidCredentials), so it reveals nothing to a stranger.
 var ErrPINExpired = errors.New("identity: door PIN expired")
 
+// ErrDeviceRevoked: the token belongs to a door device that was revoked.
+// Only the holder of that 256-bit token can learn it, and the door app needs
+// it to erase its cached guest list.
+var ErrDeviceRevoked = errors.New("identity: door device revoked")
+
 // PINLockedError: too many wrong PINs; the event's staff PIN refuses logins
 // until Until. A manager unlocks it early by generating a new staff PIN.
 // Like ErrPINExpired it is only reported to a registered device.
@@ -178,10 +183,11 @@ func (s *Service) setPIN(ctx context.Context, by authz.Principal, event uuid.UUI
 }
 
 // DoorLogin exchanges a registered device token plus the event PIN for a
-// door session that ends when the PIN window ends. Errors: an unknown or
-// revoked device, an event without a staff PIN and a wrong PIN are all
-// ErrInvalidCredentials; a registered device additionally learns
-// ErrPINExpired and *PINLockedError (the 5th wrong try locks the PIN).
+// door session that ends when the PIN window ends. Errors: an unknown device,
+// an event without a staff PIN and a wrong PIN are all ErrInvalidCredentials;
+// a registered device additionally learns ErrPINExpired and *PINLockedError
+// (the 5th wrong try locks the PIN), a revoked one ErrDeviceRevoked. An empty
+// PIN only asks whether the device is revoked and never counts as a try.
 func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.UUID, pin string) (LoginResult, error) {
 	tenant, deviceHash, err := auth.ParseSessionToken(deviceToken)
 	if err != nil {
@@ -192,13 +198,22 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 	var outcome error
 	err = s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
 		var deviceID uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT id FROM door_devices WHERE token_hash = $1 AND revoked_at IS NULL`, deviceHash).Scan(&deviceID)
+		var revoked bool
+		err := tx.QueryRow(ctx, `SELECT id, revoked_at IS NOT NULL FROM door_devices WHERE token_hash = $1`, deviceHash).Scan(&deviceID, &revoked)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = ErrInvalidCredentials
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if revoked {
+			outcome = ErrDeviceRevoked
+			return nil
+		}
+		if strings.TrimSpace(pin) == "" {
+			outcome = ErrInvalidCredentials
+			return nil
 		}
 		var hashEnc []byte
 		var failed int

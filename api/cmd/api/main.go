@@ -28,6 +28,7 @@ import (
 	"github.com/klubhub/dj/api/internal/platform/docstore"
 	"github.com/klubhub/dj/api/internal/platform/email"
 	apphttp "github.com/klubhub/dj/api/internal/platform/http"
+	"github.com/klubhub/dj/api/internal/platform/imagemeta"
 	applog "github.com/klubhub/dj/api/internal/platform/log"
 	"github.com/klubhub/dj/api/internal/platform/migrations"
 	"github.com/klubhub/dj/api/internal/platform/storage"
@@ -140,6 +141,18 @@ func gracefulShutdown(srv *nethttp.Server, workerDone <-chan struct{}, timeout t
 	return nil
 }
 
+// cleanStoredImages removes hidden metadata from already stored press photos,
+// stage plots and post images, once per install.
+func cleanStoredImages(ctx context.Context, client *storage.Client, logger zerolog.Logger) {
+	cleaned, skipped, err := imagemeta.CleanStored(ctx, docstore.NewStorageAdapter(client), client.Bucket(), "epk/photos/", "epk/stage-plot/", "social/")
+	switch {
+	case err != nil:
+		logger.Warn().Err(err).Int("cleaned", cleaned).Msg("removing metadata from stored images stopped; retrying at next start")
+	case cleaned+skipped > 0:
+		logger.Info().Int("cleaned", cleaned).Int("skipped", skipped).Msg("removed metadata from stored images")
+	}
+}
+
 // run is the testable entry point for the API server. It returns an error
 // instead of calling os.Exit so tests can assert on failure paths.
 func run() error {
@@ -182,6 +195,9 @@ func run() error {
 	if err := storeClient.EnsureBucket(ctx); err != nil {
 		return fmt.Errorf("ensure storage bucket: %w", err)
 	}
+
+	// Images uploaded before uploads were stripped still hold metadata.
+	go cleanStoredImages(ctx, storeClient, logger)
 
 	// 5. Wire settings module.
 	settingsRepo := settings.NewRepository(pool)

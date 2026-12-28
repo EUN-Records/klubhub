@@ -97,8 +97,8 @@ export const useDoorStore = defineStore('door', () => {
   const syncError = ref<string | null>(null)
   /** The door session ended server-side (expired, revoked): log in again; the queue is kept. */
   const sessionEnded = ref(false)
-  /** Why the cache was last wiped (shown on the lock screen). */
-  const wipedBecause = ref<'logout' | 'session' | 'event' | null>(null)
+  /** Why the cache was last wiped (shown on the lock screen, or on the start screen when revoked). */
+  const wipedBecause = ref<'logout' | 'session' | 'event' | 'revoked' | null>(null)
 
   /** Decrypted ban list entries, in memory only (the bundle keeps them encrypted in the vault). */
   const ban = shallowRef<DoorBanEntry[] | null>(null)
@@ -211,7 +211,9 @@ export const useDoorStore = defineStore('door', () => {
     try {
       await apiFetch('/api/v1/door/login', { method: 'POST', body: { device_token: d.token, event_id: d.event.id, pin } })
     } catch (e) {
-      throw toApiError(e)
+      const err = toApiError(e)
+      if (err.error === 'device_revoked') await forgetDevice('revoked')
+      throw err
     }
     phase.value = 'loading'
     try {
@@ -319,7 +321,7 @@ export const useDoorStore = defineStore('door', () => {
   }
 
   /** Drop everything cached on this device (the device record stays). */
-  async function wipe(reason: 'logout' | 'session' | 'event'): Promise<void> {
+  async function wipe(reason: 'logout' | 'session' | 'event' | 'revoked'): Promise<void> {
     stopLoop()
     await theVault().wipe()
     reset()
@@ -510,16 +512,31 @@ export const useDoorStore = defineStore('door', () => {
     return `Check-in ${name ?? ''}`.trim()
   }
 
+  /**
+   * The server refused this door session: ask, with the device token, whether
+   * this device was revoked (an empty PIN is never counted as a try). If so,
+   * nothing may stay on it, unsynced actions included. Never throws.
+   */
+  async function forgetIfRevoked(): Promise<void> {
+    const d = device.value
+    if (!d || !online()) return
+    try {
+      await apiFetch('/api/v1/door/login', { method: 'POST', body: { device_token: d.token, event_id: d.event.id, pin: '' } })
+    } catch (e) {
+      if (toApiError(e).error === 'device_revoked' && device.value?.token === d.token) await forgetDevice('revoked')
+    }
+  }
+
   function onOnline() {
     offline.value = false
-    void sync()
+    void tick()
   }
   function onOffline() {
     offline.value = true
   }
   async function tick() {
-    if (await checkExpiry()) return
-    await sync()
+    if (!(await checkExpiry())) await sync()
+    if (sessionEnded.value) await forgetIfRevoked()
   }
 
   function startLoop() {
@@ -572,6 +589,7 @@ export const useDoorStore = defineStore('door', () => {
     if (org) rec.org_id = org
     writeDevice(rec)
     device.value = rec
+    wipedBecause.value = null
     await loadDeviceFp()
     await fetchDevices().catch(() => undefined)
     return rec
@@ -584,14 +602,14 @@ export const useDoorStore = defineStore('door', () => {
     writeDevice(device.value)
   }
 
-  /** Forget the device on this browser (token and cache). */
-  async function forgetDevice() {
+  /** Forget the device on this browser (token, key and cache). */
+  async function forgetDevice(because: 'revoked' | null = null) {
     writeDevice(null)
     device.value = null
     await theKeyVault().clear().catch(() => undefined)
     deviceFp.value = ''
-    await wipe('logout')
-    wipedBecause.value = null
+    await wipe(because ?? 'logout')
+    wipedBecause.value = because
   }
 
   /** This browser holds the private key of its door device (registered after P2.6). */

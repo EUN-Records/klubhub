@@ -122,6 +122,15 @@ func TestUploadPostImageService_DetectsBytesAndGeneratesSafeKeys(t *testing.T) {
 	}
 }
 
+func TestUploadPostImageService_DropsGPSMetadata(t *testing.T) {
+	svc, _, storage, id := imageUploadFixture()
+	clean := validUploadImage(t, "jpg")
+	withGPS := append([]byte("\xFF\xD8\xFF\xE1\x00\x12Exif\x00\x00GPS-SECRET"), clean[2:]...)
+	_, err := svc.UploadPostImage(context.Background(), id, withGPS, "image/jpeg")
+	require.NoError(t, err)
+	require.Equal(t, clean, storage.data)
+}
+
 func TestUploadPostImageService_RejectsValidHeaderTruncatedBody(t *testing.T) {
 	svc, repo, storage, id := imageUploadFixture()
 	data := validUploadImage(t, "png")[:33] // signature and complete IHDR, but no IDAT/IEND

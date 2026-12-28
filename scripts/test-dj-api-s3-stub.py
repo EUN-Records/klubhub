@@ -5,6 +5,7 @@ Implements just enough of the S3 API for the KlubHub DJ API binary
 (minio-go client) to boot and serve against a disposable stack:
 
   GET    /{bucket}?location=   -> LocationConstraint XML (region lookup)
+  GET    /{bucket}?prefix=     -> ListBucketResult XML (ListObjects)
   HEAD   /{bucket}             -> 200 (bucket exists)
   PUT    /{bucket}             -> 200 (MakeBucket)
   PUT    /{bucket}/{object}    -> 200 + ETag (PutObject)
@@ -21,6 +22,7 @@ Usage: test-dj-api-s3-stub.py <port>
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+from xml.sax.saxutils import escape
 
 # keep_blank_values: the bucket-location query is literally `?location=`
 # (blank value); the default parse_qs drops it, which made the stub answer
@@ -110,7 +112,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, LOCATION_XML.encode())
             return
         if obj == "":
-            self._send(200, b"")
+            prefix = qs.get("prefix", [""])[0]
+            contents = "".join(
+                f"<Contents><Key>{escape(k)}</Key><Size>{len(v)}</Size></Contents>"
+                for k, v in sorted(OBJECTS.items()) if k.startswith(prefix)
+            )
+            self._send(200, (
+                '<?xml version="1.0" encoding="UTF-8"?><ListBucketResult>'
+                f"<IsTruncated>false</IsTruncated>{contents}</ListBucketResult>"
+            ).encode())
             return
         if obj in OBJECTS:
             # minio-go parses Last-Modified on GET responses too; without

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { DoorBundle, DoorDeviceRecord } from '~/types/door'
 import { memoryKV, type KV } from '~/utils/doorDb'
-import { DEVICE_KEY, setDoorDeviceKV, setDoorKV, useDoorStore } from '../door'
+import { DEVICE_KEY, SYNC_EVERY_MS, setDoorDeviceKV, setDoorKV, useDoorStore } from '../door'
 import { fromB64url } from '~/utils/sealed/bytes'
 import { encryptBan } from '~/utils/sealed/ban'
 import { generateOsk, keyFingerprint, oskAad, wrapOsk } from '~/utils/sealed/keys'
@@ -196,6 +196,48 @@ describe('useDoorStore (door device)', () => {
     await s.counter('out')
     await vi.waitFor(() => expect(s.sessionEnded).toBe(true))
     expect(s.queued).toBe(1)
+  })
+
+  it('erases everything, unsynced actions included, once the server says this device was revoked', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const s = await ready()
+      fetchMock.mockReset()
+      let revoked = false
+      fetchMock.mockImplementation((url: string) => Promise.reject({
+        statusCode: 401, data: { error: url === '/api/v1/door/login' ? (revoked ? 'device_revoked' : 'invalid_credentials') : 'unauthenticated' },
+      }))
+      await s.counter('out')
+      await vi.waitFor(() => expect(s.sessionEnded).toBe(true))
+
+      // Session over but not revoked: the queue stays for a new PIN.
+      vi.advanceTimersByTime(SYNC_EVERY_MS)
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/door/login', expect.objectContaining({ body: { device_token: 'tok', event_id: 'e1', pin: '' } })))
+      expect(s.queued).toBe(1)
+
+      revoked = true
+      vi.advanceTimersByTime(SYNC_EVERY_MS)
+      await vi.waitFor(() => expect(s.wipedBecause).toBe('revoked'))
+      expect(s.phase).toBe('unprepared')
+      expect(s.bundle).toBeNull()
+      expect(s.queued).toBe(0)
+      expect(localStorage.getItem(DEVICE_KEY)).toBeNull()
+      expect(await kv.get('slot:bundle')).toBeUndefined()
+      expect(await kv.get('slot:queue')).toBeUndefined()
+      expect(await kv.get('session-key')).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('erases everything when a revoked device tries to log in again', async () => {
+    const s = await ready()
+    fetchMock.mockReset()
+    fetchMock.mockRejectedValue({ statusCode: 401, data: { error: 'device_revoked' } })
+    await expect(s.login('123456')).rejects.toMatchObject({ error: 'device_revoked' })
+    expect(s.wipedBecause).toBe('revoked')
+    expect(s.device).toBeNull()
+    expect(await kv.get('slot:bundle')).toBeUndefined()
   })
 
   it('adds a guest after an offline manager-PIN check, and syncs the add before its check-in', async () => {

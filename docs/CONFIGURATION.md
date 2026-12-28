@@ -51,7 +51,7 @@ Setup manages these values as private files and wires the corresponding file-bac
 | `GARAGE_RPC_SECRET` | Garage node communication secret. |
 | `GARAGE_ADMIN_TOKEN` | Garage administration token. |
 | `TOKEN_ENCRYPTION_KEY` | AES-256-GCM token encryption key. Replacing it makes stored OAuth tokens unreadable unless migrated; preserve it with backups. |
-| `ICAL_SECRET` | Shared secret for protected calendar/booking endpoints, not general app authentication. Rotation invalidates existing links. |
+| `ICAL_SECRET` | Shared secret for protected calendar/booking endpoints, not general app authentication. Rotation invalidates existing links. The calendar feed uses it only until the DJ makes their own link (Gigs → CALENDAR LINK → NEW LINK). |
 
 Compose secrets are mounted files, not an encrypted secret-management service. Protect host permissions and backups. Do not edit `/run/secrets` inside a container or evaluate bootstrap output. See [Operations](./OPERATIONS.md) for rotation precautions.
 

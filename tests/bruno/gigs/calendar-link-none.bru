@@ -1,0 +1,17 @@
+meta {
+  name: Calendar link before one is made
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/gigs/calendar-link
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.full: isString
+  res.body.busy: isString
+}

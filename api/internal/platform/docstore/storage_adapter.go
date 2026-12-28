@@ -31,6 +31,11 @@ func (a *StorageAdapter) GetObject(ctx context.Context, bucket, key string) (io.
 	return a.client.GetObject(ctx, bucket, key, minio.GetObjectOptions{})
 }
 
+// ListObjects returns the keys that start with prefix.
+func (a *StorageAdapter) ListObjects(ctx context.Context, bucket, prefix string) ([]string, error) {
+	return a.client.ListObjects(ctx, bucket, prefix)
+}
+
 // DeleteObject implements ObjectStore.
 func (a *StorageAdapter) DeleteObject(ctx context.Context, bucket, key string) error {
 	return a.client.RemoveObject(ctx, bucket, key)

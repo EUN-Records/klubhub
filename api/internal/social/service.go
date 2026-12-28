@@ -17,6 +17,7 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
 	"github.com/klubhub/dj/api/internal/platform/crypto"
+	"github.com/klubhub/dj/api/internal/platform/imagemeta"
 	"github.com/minio/minio-go/v7"
 )
 
@@ -439,6 +440,11 @@ func (s *Service) UploadPostImage(ctx context.Context, postID uuid.UUID, data []
 	}
 	if err := s.ValidateImage(data, post.PostType); err != nil {
 		return nil, err
+	}
+
+	// Drop GPS position and other metadata before the image leaves the DJ's hands.
+	if data, err = imagemeta.Strip(data); err != nil {
+		return nil, ErrInvalidMIME
 	}
 
 	mt := mimetype.Detect(data)

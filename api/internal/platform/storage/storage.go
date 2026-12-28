@@ -164,6 +164,20 @@ func (c *Client) GetObject(ctx context.Context, bucketName, objectName string, o
 	return c.mc.GetObject(ctx, bucketName, objectName, opts)
 }
 
+// ListObjects returns the keys of every object whose key starts with prefix.
+func (c *Client) ListObjects(ctx context.Context, bucketName, prefix string) ([]string, error) {
+	ctx, cancel := context.WithCancel(ctx) // stops the listing goroutine on early return
+	defer cancel()
+	var keys []string
+	for obj := range c.mc.ListObjects(ctx, bucketName, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if obj.Err != nil {
+			return nil, obj.Err
+		}
+		keys = append(keys, obj.Key)
+	}
+	return keys, nil
+}
+
 // StatObject inspects an object through Garage's S3 API.
 func (c *Client) StatObject(ctx context.Context, bucketName, objectName string, opts minio.GetObjectOptions) (minio.ObjectInfo, error) {
 	return c.mc.StatObject(ctx, bucketName, objectName, opts)
