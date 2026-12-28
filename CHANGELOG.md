@@ -25,6 +25,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- E-invoices work on ARM servers. The Compose files forced the x86 build of the
+  e-invoice service, which can't start there without emulation.
+- Tracklists: finding a cover no longer crashes the app when a Spotify or
+  Discogs key is set.
+- Tracklists: uploaded covers no longer disappear after 7 days. Covers that
+  already did come back.
+- Installer: `./klubhub backup` fails when the file storage could not be
+  copied, instead of reporting a complete backup.
 - Social: DISCONNECT asks first and says how many scheduled posts would become
   drafts. The queue then shows them as drafts without a reload.
 - Gigs: AVG FEE and YTD EARNED show one amount per currency instead of adding

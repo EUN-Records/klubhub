@@ -675,6 +675,17 @@ echo "BACKUP_DIR=$BACKUP_DIR"'''), SB_RUNNING=running)
         self.assertEqual((backup / 'promoter-postgres.sql').read_text().strip(), '-- Promoter dump')
         self.assertFalse((backup / 'promoter-postgres-data.tar.gz').exists())
 
+    def test_missing_files_fail_a_backup_but_not_an_update(self):
+        for only, ok in (('1', False), ('0', True)):
+            sb = Sandbox(self)
+            self.seed_install(sb)
+            sb.stub('docker', self.DOCKER_STUB.replace(
+                '''dest="${@: -1}"; mkdir -p "$dest"; echo obj > "$dest/object"; exit 0 ;;''', 'exit 1 ;;'))
+            r = sb.bash(sourced(f'''DIR="{sb.dir}"; DJ=1; PROMOTER=0; BACKUP_ONLY={only}
+backup_stack'''), SB_RUNNING='1')
+            self.assertEqual(r.returncode == 0, ok, r.stderr)
+            self.assertEqual('backup complete' in r.stdout, ok)
+
     def test_stopped_stack_is_copied_raw(self):
         sb = Sandbox(self)
         r = self.run_backup(sb, '0')

@@ -87,6 +87,8 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(app["depends_on"]["storage"]["condition"], "service_healthy")
             for service in config["services"].values():
                 self.assertNotIn("container_name", service)
+            # Runs natively on ARM and x86 servers alike.
+            self.assertNotIn("platform", config["services"]["einvoice"])
         dev, prod = configs["dev"], configs["prod"]
         self.assertNotEqual(dev["name"], prod["name"])
         self.assertNotEqual(dev["volumes"]["db_data"]["name"], prod["volumes"]["db_data"]["name"])

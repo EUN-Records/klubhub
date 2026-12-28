@@ -1,6 +1,7 @@
 package artwork
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -101,7 +102,7 @@ func (c *ArtworkCache) Put(ctx context.Context, title, artist string, imageURL s
 		ctx,
 		c.bucket,
 		key,
-		nil,
+		bytes.NewReader(body),
 		int64(len(body)),
 		minio.PutObjectOptions{
 			ContentType: "image/jpeg",

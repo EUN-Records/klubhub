@@ -82,3 +82,64 @@ func TestSaveManualArtwork_UsesGaragePresignedURL(t *testing.T) {
 		t.Fatalf("saved URL = %q, want Garage presigned URL %q", repo.savedURL, store.presignedURL)
 	}
 }
+
+// signingStorageStub returns a new link that names the key it signed.
+type signingStorageStub struct{ garageStorageStub }
+
+func (s *signingStorageStub) PresignedGetObject(_ context.Context, bucket, key string, _ time.Duration, _ map[string]string) (string, error) {
+	return "https://files.example/" + bucket + "/" + key + "?new", nil
+}
+
+func TestReadsRenewOnlyOurOwnCoverLinks(t *testing.T) {
+	saved := []string{
+		"https://old.example/klubhub/cover-art/manual/a.jpg?X-Amz-Expires=604800",
+		"http://127.0.0.1:39000/klubhub/cover-art/0123456789abcdef.jpg?X-Amz-Expires=604800",
+		"https://i.scdn.co/image/abc",
+		"https://files.example/klubhub/raw-uploads/private.txt",
+		"placeholder://default",
+		"",
+	}
+	want := []string{
+		"https://files.example/klubhub/cover-art/manual/a.jpg?new",
+		"https://files.example/klubhub/cover-art/0123456789abcdef.jpg?new",
+		saved[2], saved[3], saved[4], saved[5],
+	}
+	id := uuid.New()
+	reads := map[string]func(*Service) ([]Track, error){
+		"open": func(s *Service) ([]Track, error) {
+			_, tracks, err := s.GetWithTracks(context.Background(), id)
+			return tracks, err
+		},
+		"reorder": func(s *Service) ([]Track, error) { return s.ReorderTracks(context.Background(), id, nil) },
+		"edit": func(s *Service) ([]Track, error) {
+			var tracks []Track
+			_, all, _ := s.repo.Get(context.Background(), id)
+			for _, t := range all {
+				got, err := s.UpdateTrack(context.Background(), id, t.ID, UpdateTrackRequest{})
+				if err != nil {
+					return nil, err
+				}
+				tracks = append(tracks, *got)
+			}
+			return tracks, nil
+		},
+	}
+	for name, read := range reads {
+		t.Run(name, func(t *testing.T) {
+			repo := &uploadRepoStub{}
+			for _, u := range saved {
+				repo.getTracks = append(repo.getTracks, Track{ID: uuid.New(), ArtworkURL: u})
+			}
+			svc := NewService(repo, &signingStorageStub{}, nil, ServiceConfig{StorageBucket: "klubhub"})
+			tracks, err := read(svc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range want {
+				if tracks[i].ArtworkURL != want[i] {
+					t.Errorf("cover %d = %q, want %q", i, tracks[i].ArtworkURL, want[i])
+				}
+			}
+		})
+	}
+}
