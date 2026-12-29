@@ -15,8 +15,9 @@ Every column belongs to a declared class:
 - `personal` and `financial`: field-level envelope encryption. A deployment KEK
   (never in the database) wraps one data key per tenant and key version;
   AES-256-GCM with AAD = tenant | table | column | row | version; HMAC blind
-  indexes for exact lookups. Deleting a tenant's keys crypto-shreds its data,
-  including in older backups.
+  indexes for exact lookups. Deleting a tenant's keys crypto-shreds its
+  data in the live database. Older backups hold the wrapped key, so they stay
+  readable to anyone who also has the KEK.
 - `sealed`: end-to-end encrypted in the browser with org keys wrapped to
   members' X25519 keys; the server stores ciphertext only. Used for ban
   lists, private notes, the document vault and fee negotiations.
