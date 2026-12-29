@@ -1,0 +1,28 @@
+meta {
+  name: A paired phone is refused for another event
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/door/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "device_token": "{{pairedToken}}",
+    "event_id": "00000000-0000-4000-8000-000000000001",
+    "pin": "123456"
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.error: eq device_wrong_event
+}

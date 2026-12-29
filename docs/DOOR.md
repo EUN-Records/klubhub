@@ -30,7 +30,9 @@ home screen. It works without signal once the guest list is loaded.
    downloads.
 
 A code sets up one phone and stops working after 10 minutes. It does not open
-the guest list: that needs the PIN.
+the guest list: that needs the PIN. The phone works for that event only, until
+6 hours after the event's end time. If the party runs longer, change the end time
+in KlubHub and generate a new staff PIN.
 
 ## At the door
 
@@ -60,6 +62,10 @@ Make a new code from the new event. Scan it, or press **OTHER EVENT? ENTER A NEW
 SETUP CODE** in the door app and type it. The new setup replaces
 the old one on the phone; you can then **REVOKE** the old entry in the list.
 
+A browser you registered under **THIS BROWSER** while signed in is not tied to one
+event. Neither is a phone added before this version: the list shows **any event**
+next to it. Revoke that phone and add it again with a code.
+
 ## When someone leaves the team
 
 Removing a member revokes every door phone they added and cancels their unused
@@ -73,3 +79,9 @@ erases its guest list. A phone that stays offline cannot learn this. It erases
 the list when the door is open after the PIN window has ended, unless door
 actions are still waiting to be sent. So choose a PIN end time soon after the
 party.
+
+## Who added or revoked a phone
+
+The audit log (table `audit_log`) records who made or cancelled a setup code,
+when a phone used it, and who revoked the phone, as `door_device.*` entries. They
+hold the phone's id, not its name. There is no screen for the log yet.

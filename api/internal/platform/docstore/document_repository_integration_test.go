@@ -137,11 +137,7 @@ func TestIntegration_DocumentRepository_UniqueViolationMapsToConflict(t *testing
 	`, DocumentOwnerInvoice, ownerID); err != nil {
 		t.Fatal(err)
 	}
-	// The competitor's backend keeps its last query in pg_stat_activity while
-	// it sits idle in the open transaction, so it would satisfy the "an INSERT
-	// is in flight" check below and let the test commit before the repository
-	// is really blocked — the repository would then compute the next version
-	// and insert cleanly. Remember its pid to exclude it.
+	// Its pid, to see below who waits for it.
 	var competitorPID int32
 	if err := tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&competitorPID); err != nil {
 		t.Fatal(err)
@@ -157,19 +153,16 @@ func TestIntegration_DocumentRepository_UniqueViolationMapsToConflict(t *testing
 	}()
 
 	// Wait until the repository's insert is blocked on the unique index. A
-	// unique-conflict wait is a wait on the competitor's transaction, not a
-	// relation lock, so pg_locks cannot see it; poll pg_stat_activity for the
-	// in-flight INSERT instead. Then commit the competitor so the waiter
-	// wakes with a violation.
+	// running INSERT is not enough: until it has read the table, committing the
+	// competitor lets it compute the next version and insert cleanly. So ask
+	// Postgres who waits for the competitor's transaction, then commit it so
+	// the waiter wakes with a violation.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		var blocked int
 		if err := testPool.QueryRow(ctx, `
 			SELECT count(*) FROM pg_stat_activity
-			WHERE state = 'active'
-			  AND query LIKE '%INSERT INTO documents%'
-			  AND pid <> pg_backend_pid()
-			  AND pid <> $1
+			WHERE $1 = ANY (pg_blocking_pids(pid))
 		`, competitorPID).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}

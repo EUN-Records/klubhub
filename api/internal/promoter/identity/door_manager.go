@@ -189,6 +189,9 @@ type DoorDeviceInfo struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	LastSeenAt *time.Time `json:"last_seen_at"`
 	RevokedAt  *time.Time `json:"revoked_at"`
+	// EventID is the only event a paired phone works for; null: any event.
+	EventID    *uuid.UUID `json:"event_id"`
+	EventTitle *string    `json:"event_title"`
 	// PublicKey (base64url X25519, null when the device sent none) and
 	// HasWrap (holds the active org key version) drive the Door tab's
 	// sealed status (P2.6; additive to the P2.3 shape).
@@ -204,17 +207,17 @@ func (s *Service) DoorDevices(ctx context.Context, by authz.Principal) ([]DoorDe
 	}
 	out := []DoorDeviceInfo{}
 	err = s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT d.id, d.label, d.created_at, d.last_seen_at, d.revoked_at, d.public_key,
+		rows, err := tx.Query(ctx, `SELECT d.id, d.label, d.created_at, d.last_seen_at, d.revoked_at, d.event_id, e.title, d.public_key,
 		    EXISTS (SELECT 1 FROM org_key_wraps w JOIN org_sealed_keys k ON k.version = w.version AND k.status = 'active'
 		            WHERE w.recipient_kind = 'device' AND w.recipient_id = d.id)
-		  FROM door_devices d ORDER BY d.revoked_at NULLS FIRST, d.created_at`)
+		  FROM door_devices d LEFT JOIN events e ON e.id = d.event_id ORDER BY d.revoked_at NULLS FIRST, d.created_at`)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (DoorDeviceInfo, error) {
 			var d DoorDeviceInfo
 			var pub []byte
-			err := r.Scan(&d.ID, &d.Label, &d.CreatedAt, &d.LastSeenAt, &d.RevokedAt, &pub, &d.HasWrap)
+			err := r.Scan(&d.ID, &d.Label, &d.CreatedAt, &d.LastSeenAt, &d.RevokedAt, &d.EventID, &d.EventTitle, &pub, &d.HasWrap)
 			if pub != nil {
 				k := sealed.Encode(pub)
 				d.PublicKey = &k

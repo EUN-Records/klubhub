@@ -720,7 +720,7 @@ const PIN_WINDOW_MS = 36 * 3_600_000
 /** public_key (P2.6): base64url X25519 key sent at registration; the device list does not return it (as the API). */
 interface DeviceRow extends DoorDevice { token: string, public_key: string | null }
 export const doorDevices: DeviceRow[] = [
-  { id: 'dd-front', label: 'Front door phone', token: 'mock-door-token-front', created_at: iso(-5), last_seen_at: null, revoked_at: null, public_key: null },
+  { id: 'dd-front', label: 'Front door phone', token: 'mock-door-token-front', created_at: iso(-5), last_seen_at: null, revoked_at: null, event_id: null, event_title: null, public_key: null },
 ]
 
 interface PinRow { pin: string, valid_until: string, verifier?: ManagerPinVerifier, locked_until?: string, locked_devices?: string[] }
@@ -757,7 +757,7 @@ export function registerDoorDevice(label: string, publicKey?: unknown): Register
     if (typeof publicKey !== 'string' || !/^[\w-]+$/.test(publicKey) || Buffer.from(publicKey, 'base64url').length !== 32) throw invalidField('public_key', '32-byte X25519 key, base64url')
     pub = publicKey
   }
-  const d: DeviceRow = { id: newId('dd'), label: l, token: `mock-door-token-${randomBytes(12).toString('hex')}`, created_at: new Date().toISOString(), last_seen_at: null, revoked_at: null, public_key: pub }
+  const d: DeviceRow = { id: newId('dd'), label: l, token: `mock-door-token-${randomBytes(12).toString('hex')}`, created_at: new Date().toISOString(), last_seen_at: null, revoked_at: null, event_id: null, event_title: null, public_key: pub }
   doorDevices.push(d)
   return { id: d.id, label: d.label, token: d.token }
 }
@@ -765,10 +765,14 @@ export function registerDoorDevice(label: string, publicKey?: unknown): Register
 interface PairingRow { id: string, code: string, label: string, event_id: string, expires_at: string }
 const doorPairings: PairingRow[] = []
 
+/** A paired phone works until 6 h after its event ends (as the API). */
+const doorOver = (eventId: string) => Date.parse(findEvent(eventId).ends_at) + 6 * 3_600_000 <= Date.now()
+
 export function createDoorPairing(b: { label?: string, event_id?: string }) {
   const label = (b?.label ?? '').trim()
   if (!label || label.length > 80 || !events.some(e => e.id === b.event_id)) throw guestErr(400, { error: 'invalid_input' })
   assertNotPurged(b.event_id!)
+  if (doorOver(b.event_id!)) throw guestErr(409, { error: 'event_over' })
   const raw = Array.from(randomBytes(10), x => '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[x & 31]).join('')
   const p: PairingRow = { id: newId('dd'), code: `${raw.slice(0, 5)}-${raw.slice(5)}`, label, event_id: b.event_id!, expires_at: new Date(Date.now() + 600_000).toISOString() }
   doorPairings.push(p)
@@ -781,8 +785,8 @@ export function pairDoorDevice(b: { code?: string, public_key?: string }) {
   if (i < 0) throw guestErr(400, { error: 'invalid_link' })
   const p = doorPairings.splice(i, 1)[0]!
   const d = registerDoorDevice(p.label, b.public_key)
-  doorDevices.find(x => x.id === d.id)!.id = p.id
   const e = findEvent(p.event_id)
+  Object.assign(doorDevices.find(x => x.id === d.id)!, { id: p.id, event_id: e.id, event_title: e.title })
   return { ...d, id: p.id, org_id: '0190f1d2-7c1a-7a00-9f00-000000000001', event: { id: e.id, title: e.title, starts_at: e.starts_at } }
 }
 
@@ -825,6 +829,7 @@ export function doorLogin(b: { device_token?: string, event_id?: string, pin?: s
   if (d?.revoked_at) throw createError({ statusCode: 401, data: { error: 'device_revoked' } })
   const pin = String(b?.pin ?? '').trim()
   if (!d || !/^\d{6}$/.test(pin) || pin === MOCK_BAD_PIN || !events.some(e => e.id === b.event_id)) throw unauthorized()
+  if (d.event_id && (d.event_id !== b.event_id || doorOver(d.event_id))) throw createError({ statusCode: 401, data: { error: 'device_wrong_event' } })
   const staff = doorPins.get(b.event_id!)?.staff
   if (pin === MOCK_EXPIRED_PIN) throw createError({ statusCode: 401, data: { error: 'pin_expired' } })
   if (pin === MOCK_LOCKED_PIN) {

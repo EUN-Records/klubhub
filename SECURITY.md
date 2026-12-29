@@ -127,6 +127,9 @@ taken earlier.
 - A self-hosted instance is meant to stay private (plan decision D2): the
   compose file publishes on `127.0.0.1` only. Public event pages, RSVP and
   submission links are a SaaS surface.
+- A door phone set up with a code works for one event, until 6 hours after it
+  ends. A browser registered by a signed-in member works for any event until it
+  is revoked. Adding and revoking either is in the audit log.
 - Door PINs are 6 digits. They only work from a registered device. 5 wrong
   attempts lock that device out of the event for 15 minutes; 4 devices locked at
   once lock every device out. A new staff PIN lifts the locks.

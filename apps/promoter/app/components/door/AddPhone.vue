@@ -64,9 +64,12 @@ async function create() {
     stop()
     timer = setInterval(check, POLL_MS)
   } catch (e) {
-    error.value = (e as ApiError).error === 'event_purged'
+    const code = (e as ApiError).error
+    error.value = code === 'event_purged'
       ? 'Guest names for this event were erased, so there is no list for the door.'
-      : 'Could not make a setup code. Check the name (1–80 characters) and try again.'
+      : code === 'event_over'
+        ? 'This event is over, so no more phones can be set up for it.'
+        : 'Could not make a setup code. Check the name (1–80 characters) and try again.'
   } finally {
     busy.value = false
   }
@@ -171,7 +174,7 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-d
         <p class="txt"><strong>Scan this with the camera of {{ name }}</strong> and follow the steps on the phone.</p>
         <p class="txt">Or open <span class="mono">/door</span> on the phone and type:</p>
         <p class="code" data-testid="door-pair-code">{{ pairing.code }}</p>
-        <p class="txt">Works for one phone, until {{ clock(pairing.expires_at) }}. The phone still needs the staff PIN.</p>
+        <p class="txt">Works for one phone, until {{ clock(pairing.expires_at) }}. The phone still needs the staff PIN, and works for this event only.</p>
         <div class="row">
           <ExportCopyButton :text="link" label="Copy the setup link" caption="COPY LINK" />
           <button type="button" class="btn-hud btn-hud-ghost btn-hud-sm" style="min-height:44px;" :disabled="busy" @click="cancel">CANCEL</button>

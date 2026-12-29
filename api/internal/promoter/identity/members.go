@@ -96,6 +96,9 @@ func (s *Service) RemoveMember(ctx context.Context, by authz.Principal, user uui
 		}
 		pending := false
 		for _, d := range devices {
+			if err := auditDevice(ctx, tx, tenant, by.Sub, "revoked", d, "member removed"); err != nil {
+				return err
+			}
 			held, err := sealed.ForgetDevice(ctx, tx, tenant, d, by.Sub, now)
 			if err != nil {
 				return err

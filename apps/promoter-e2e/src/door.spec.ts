@@ -341,6 +341,32 @@ test.describe('offline door (mock API)', () => {
     expect(await login.text()).toContain('device_revoked');
   });
 
+  test('a phone set up with a code works for its event only', async ({ page }) => {
+    const label = `Bound ${tag()}`;
+    const made = await page.request.post('/api/v1/door/pairings', { headers: CSRF, data: { label, event_id: 'e-klubnacht' } });
+    const { code } = await made.json() as { code: string };
+    await page.goto(`/door#pair=${code}`);
+    await hydrated(page);
+    await page.getByRole('button', { name: 'SET UP THIS PHONE' }).click();
+    await expect(page.getByRole('group', { name: 'DOOR PIN' })).toBeVisible();
+
+    await page.goto('/events/e-warehouse/door');
+    await hydrated(page);
+    await expect(page.getByRole('listitem').filter({ hasText: label })).toContainText('only for Klubnacht 03');
+    await expect(page.getByText('it works for that event only')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'USE IT FOR THIS EVENT' })).toHaveCount(0);
+
+    // Pointed at another event anyway, the server refuses it.
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('klubhub-door-device')!);
+      localStorage.setItem('klubhub-door-device', JSON.stringify({ ...d, event: { ...d.event, id: 'e-warehouse' } }));
+    });
+    await page.goto('/door');
+    await hydrated(page);
+    await enterPin(page, '135790');
+    await expect(page.getByRole('alert')).toContainText('set up for another night');
+  });
+
   test('an iPhone is told to add the app first, then types the code inside it', async ({ page, browser, baseURL }) => {
     const made = await page.request.post('/api/v1/door/pairings', { headers: CSRF, data: { label: `iPhone ${tag()}`, event_id: 'e-klubnacht' } });
     const { code } = await made.json() as { code: string };

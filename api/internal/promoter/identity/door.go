@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/klubhub/dj/api/internal/platform/audit"
 	"github.com/klubhub/dj/api/internal/platform/auth"
 	"github.com/klubhub/dj/api/internal/platform/authz"
 	"github.com/klubhub/dj/api/internal/promoter/retention"
@@ -26,6 +27,10 @@ const (
 	// maxLockedDevices phones locked at once lock the staff PIN for every
 	// phone: one phone cannot close the door, a group cannot keep guessing.
 	maxLockedDevices = 4
+	// doorEventGrace is how long after its event's end a paired phone still
+	// works (parties run late). The door app erases its list at the same
+	// moment (EVENT_GRACE_HOURS).
+	doorEventGrace = 6 * time.Hour
 )
 
 // ErrPINExpired: the event's staff PIN window has ended. Only reported to
@@ -37,6 +42,10 @@ var ErrPINExpired = errors.New("identity: door PIN expired")
 // Only the holder of that 256-bit token can learn it, and the door app needs
 // it to erase its cached guest list.
 var ErrDeviceRevoked = errors.New("identity: door device revoked")
+
+// ErrDeviceWrongEvent: the phone was set up for one event, and this is another
+// event or that one is over. Only reported to a registered device.
+var ErrDeviceWrongEvent = errors.New("identity: door device not set up for this event")
 
 // PINLockedError: too many wrong PINs; the event's staff PIN refuses logins
 // from this device (or from every device, see maxLockedDevices) until Until. A manager unlocks it early by generating a new staff PIN.
@@ -81,9 +90,20 @@ func (s *Service) RegisterDoorDeviceWithKey(ctx context.Context, by authz.Princi
 	err = s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO door_devices (id, tenant_id, label, token_hash, created_by, public_key) VALUES ($1, $2, $3, $4, $5, $6)`,
 			d.ID, tenant, label, tok.Hash, userIDFromSub(by.Sub), publicKey)
-		return err
+		if err != nil {
+			return err
+		}
+		return auditDevice(ctx, tx, tenant, by.Sub, "added", d.ID, "signed-in browser, any event")
 	})
 	return d, err
+}
+
+// auditDevice records what happened to a door device. The label stays out: it
+// may hold a person's name, and audit entries cannot be erased.
+func auditDevice(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, actor, what string, device uuid.UUID, reason string) error {
+	return audit.Record(ctx, tx, tenant, audit.Entry{
+		ActorID: actor, Action: "door_device." + what, Resource: "door_device:" + device.String(), Allowed: true, Reason: reason,
+	})
 }
 
 // RevokeDoorDevice revokes a device; its open door sessions stop working.
@@ -96,13 +116,25 @@ func (s *Service) RevokeDoorDevice(ctx context.Context, by authz.Principal, devi
 		return ErrInvalidInput
 	}
 	return s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM door_pairings WHERE id = $1`, deviceID); err != nil {
+		code, err := tx.Exec(ctx, `DELETE FROM door_pairings WHERE id = $1`, deviceID)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE door_devices SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, deviceID, s.now()); err != nil {
+		if code.RowsAffected() > 0 {
+			if err := auditDevice(ctx, tx, tenant, by.Sub, "code_cancelled", deviceID, ""); err != nil {
+				return err
+			}
+		}
+		device, err := tx.Exec(ctx, `UPDATE door_devices SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, deviceID, s.now())
+		if err != nil {
 			return err
 		}
-		_, err := sealed.ForgetDevice(ctx, tx, tenant, deviceID, by.Sub, s.now())
+		if device.RowsAffected() > 0 {
+			if err := auditDevice(ctx, tx, tenant, by.Sub, "revoked", deviceID, ""); err != nil {
+				return err
+			}
+		}
+		_, err = sealed.ForgetDevice(ctx, tx, tenant, deviceID, by.Sub, s.now())
 		return err
 	})
 }
@@ -220,10 +252,12 @@ func lockedForAll(locks []pinLock) (time.Time, bool) {
 }
 
 // DoorLogin exchanges a registered device token plus the event PIN for a
-// door session that ends when the PIN window ends. Errors: an unknown device,
+// door session that ends when the PIN window ends
+// (or, on a paired phone, when its event is over, if that is sooner). Errors: an unknown device,
 // an event without a staff PIN and a wrong PIN are all ErrInvalidCredentials;
 // a registered device additionally learns ErrPINExpired and *PINLockedError
-// (the 5th wrong try locks the PIN for that device), a revoked one ErrDeviceRevoked. An empty
+// (the 5th wrong try locks the PIN for that device), a revoked one ErrDeviceRevoked,
+// and a paired phone ErrDeviceWrongEvent for another event or once its own is over. An empty
 // PIN only asks whether the device is revoked and never counts as a try.
 func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.UUID, pin string) (LoginResult, error) {
 	tenant, deviceHash, err := auth.ParseSessionToken(deviceToken)
@@ -236,7 +270,10 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 	err = s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
 		var deviceID uuid.UUID
 		var revoked bool
-		err := tx.QueryRow(ctx, `SELECT id, revoked_at IS NOT NULL FROM door_devices WHERE token_hash = $1`, deviceHash).Scan(&deviceID, &revoked)
+		var onlyEvent *uuid.UUID // set for a paired phone, with the event's end
+		var ends *time.Time
+		err := tx.QueryRow(ctx, `SELECT d.id, d.revoked_at IS NOT NULL, d.event_id, e.ends_at
+		  FROM door_devices d LEFT JOIN events e ON e.id = d.event_id WHERE d.token_hash = $1`, deviceHash).Scan(&deviceID, &revoked, &onlyEvent, &ends)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = ErrInvalidCredentials
 			return nil
@@ -250,6 +287,10 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 		}
 		if strings.TrimSpace(pin) == "" {
 			outcome = ErrInvalidCredentials
+			return nil
+		}
+		if onlyEvent != nil && (*onlyEvent != event || !now.Before(ends.Add(doorEventGrace))) {
+			outcome = ErrDeviceWrongEvent
 			return nil
 		}
 		var hashEnc []byte
@@ -307,6 +348,9 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 		}
 		if _, err := tx.Exec(ctx, `UPDATE door_devices SET last_seen_at = $2 WHERE id = $1`, deviceID, now); err != nil {
 			return err
+		}
+		if ends != nil && ends.Add(doorEventGrace).Before(expires) {
+			expires = ends.Add(doorEventGrace)
 		}
 		tok, err := auth.NewSessionToken(tenant)
 		if err != nil {
