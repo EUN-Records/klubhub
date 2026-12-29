@@ -20,7 +20,7 @@ watch(() => props.code, c => (typed.value = c), { immediate: true })
 const busy = ref(false)
 const error = ref('')
 const ERRORS: Record<string, string> = {
-  invalid_link: 'This code does not work. It may be mistyped, already used or older than 10 minutes. Ask for a new one.',
+  invalid_link: 'This code does not work. It may be mistyped, already used or older than 10 minutes. Ask the manager for a new one, and to revoke any phone that already used this one.',
   event_purged: 'Guest names for this event were erased, so there is no list for the door.',
   network_error: 'No connection. Setting up a phone needs the internet.',
 }

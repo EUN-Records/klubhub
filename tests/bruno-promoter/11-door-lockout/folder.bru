@@ -5,6 +5,7 @@ meta {
 
 docs {
   Staff PIN lockout on a separate event, so the door tests of the main
-  event keep working: 5 wrong PINs lock the PIN (429 pin_locked with
-  Retry-After), PIN status shows locked_until, and a new staff PIN unlocks.
+  event keep working: 5 wrong PINs lock the PIN for that device (429
+  pin_locked with Retry-After), PIN status shows locked_until and names the
+  device, and a new staff PIN unlocks.
 }

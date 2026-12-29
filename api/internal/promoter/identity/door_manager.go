@@ -120,10 +120,12 @@ func (s *Service) ManagerPINCheck(ctx context.Context, tx pgx.Tx, tenant, event 
 }
 
 // PINWindow is when a door PIN stops working, and until when it refuses
-// logins after too many wrong tries (null when not locked).
+// logins after too many wrong tries (null when not locked). LockedDevices
+// names the locked phones when the others can still use the staff PIN.
 type PINWindow struct {
-	ValidUntil  time.Time  `json:"valid_until"`
-	LockedUntil *time.Time `json:"locked_until"`
+	ValidUntil    time.Time  `json:"valid_until"`
+	LockedUntil   *time.Time `json:"locked_until"`
+	LockedDevices []string   `json:"locked_devices,omitempty"`
 }
 
 // PINStatus says which door PINs of an event are live; never the PINs.
@@ -142,7 +144,7 @@ func (s *Service) DoorPINStatus(ctx context.Context, by authz.Principal, event u
 	var out PINStatus
 	err = s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
 		now := s.now()
-		rows, err := tx.Query(ctx, `SELECT manager, expires_at, CASE WHEN locked_until > $2 THEN locked_until END
+		rows, err := tx.Query(ctx, `SELECT manager, expires_at, CASE WHEN manager AND locked_until > $2 THEN locked_until END
 		  FROM door_pins WHERE event_id = $1 AND expires_at > $2`, event, now)
 		if err != nil {
 			return err
@@ -160,7 +162,22 @@ func (s *Service) DoorPINStatus(ctx context.Context, by authz.Principal, event u
 				out.Staff = &w
 			}
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil || out.Staff == nil {
+			return err
+		}
+		locks, err := staffPINLocks(ctx, tx, event, now)
+		if err != nil || len(locks) == 0 {
+			return err
+		}
+		if until, ok := lockedForAll(locks); ok {
+			out.Staff.LockedUntil = &until
+			return nil
+		}
+		out.Staff.LockedUntil = &locks[0].Until
+		for _, l := range locks {
+			out.Staff.LockedDevices = append(out.Staff.LockedDevices, l.Label)
+		}
+		return nil
 	})
 	return out, err
 }

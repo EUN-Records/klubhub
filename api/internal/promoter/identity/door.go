@@ -23,6 +23,9 @@ const (
 	maxPINAttempts = 5
 	pinLockout     = 15 * time.Minute
 	maxPINWindow   = 36 * time.Hour
+	// maxLockedDevices phones locked at once lock the staff PIN for every
+	// phone: one phone cannot close the door, a group cannot keep guessing.
+	maxLockedDevices = 4
 )
 
 // ErrPINExpired: the event's staff PIN window has ended. Only reported to
@@ -36,7 +39,7 @@ var ErrPINExpired = errors.New("identity: door PIN expired")
 var ErrDeviceRevoked = errors.New("identity: door device revoked")
 
 // PINLockedError: too many wrong PINs; the event's staff PIN refuses logins
-// until Until. A manager unlocks it early by generating a new staff PIN.
+// from this device (or from every device, see maxLockedDevices) until Until. A manager unlocks it early by generating a new staff PIN.
 // Like ErrPINExpired it is only reported to a registered device.
 type PINLockedError struct {
 	Until time.Time
@@ -181,16 +184,46 @@ func (s *Service) setPIN(ctx context.Context, by authz.Principal, event uuid.UUI
 		  SET pin_hash_enc = EXCLUDED.pin_hash_enc, check_enc = EXCLUDED.check_enc, expires_at = EXCLUDED.expires_at,
 		      failed_attempts = 0, locked_until = NULL, created_by = EXCLUDED.created_by, created_at = now()`,
 			tenant, event, manager, sealed, sealedCheck, validUntil, userIDFromSub(by.Sub))
+		if err != nil || manager {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM door_pin_tries WHERE event_id = $1`, event)
 		return err
 	})
 	return pin, err
+}
+
+// pinLock is a phone that is locked out of an event's staff PIN.
+type pinLock struct {
+	Device uuid.UUID
+	Label  string
+	Until  time.Time
+}
+
+// staffPINLocks lists the phones locked out of event's staff PIN, longest
+// lock first. Revoked phones do not count, so revoking one lifts its share.
+func staffPINLocks(ctx context.Context, tx pgx.Tx, event uuid.UUID, now time.Time) ([]pinLock, error) {
+	rows, err := tx.Query(ctx, `SELECT d.id, d.label, t.locked_until FROM door_pin_tries t JOIN door_devices d ON d.id = t.device_id
+	  WHERE t.event_id = $1 AND t.locked_until > $2 AND d.revoked_at IS NULL ORDER BY t.locked_until DESC, d.id`, event, now)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[pinLock])
+}
+
+// lockedForAll reports until when enough phones are locked to lock them all.
+func lockedForAll(locks []pinLock) (time.Time, bool) {
+	if len(locks) < maxLockedDevices {
+		return time.Time{}, false
+	}
+	return locks[maxLockedDevices-1].Until, true
 }
 
 // DoorLogin exchanges a registered device token plus the event PIN for a
 // door session that ends when the PIN window ends. Errors: an unknown device,
 // an event without a staff PIN and a wrong PIN are all ErrInvalidCredentials;
 // a registered device additionally learns ErrPINExpired and *PINLockedError
-// (the 5th wrong try locks the PIN), a revoked one ErrDeviceRevoked. An empty
+// (the 5th wrong try locks the PIN for that device), a revoked one ErrDeviceRevoked. An empty
 // PIN only asks whether the device is revoked and never counts as a try.
 func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.UUID, pin string) (LoginResult, error) {
 	tenant, deviceHash, err := auth.ParseSessionToken(deviceToken)
@@ -220,11 +253,9 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 			return nil
 		}
 		var hashEnc []byte
-		var failed int
-		var locked *time.Time
 		var expires time.Time
-		err = tx.QueryRow(ctx, `SELECT pin_hash_enc, failed_attempts, locked_until, expires_at
-		  FROM door_pins WHERE event_id = $1 AND NOT manager FOR UPDATE`, event).Scan(&hashEnc, &failed, &locked, &expires)
+		// FOR UPDATE makes the event's logins take turns, so tries cannot race past the limit.
+		err = tx.QueryRow(ctx, `SELECT pin_hash_enc, expires_at FROM door_pins WHERE event_id = $1 AND NOT manager FOR UPDATE`, event).Scan(&hashEnc, &expires)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = ErrInvalidCredentials
 			return nil
@@ -236,8 +267,18 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 			outcome = ErrPINExpired
 			return nil
 		}
-		if locked != nil && now.Before(*locked) {
-			outcome = &PINLockedError{Until: *locked, Wait: locked.Sub(now)}
+		locks, err := staffPINLocks(ctx, tx, event, now)
+		if err != nil {
+			return err
+		}
+		until, locked := lockedForAll(locks)
+		for _, l := range locks {
+			if l.Device == deviceID {
+				until, locked = l.Until, true
+			}
+		}
+		if locked {
+			outcome = &PINLockedError{Until: until, Wait: until.Sub(now)}
 			return nil
 		}
 		hash, err := s.open(ctx, tx, tenant, "door_pins", pinColumn(false), event, hashEnc)
@@ -246,18 +287,22 @@ func (s *Service) DoorLogin(ctx context.Context, deviceToken string, event uuid.
 		}
 		if ok, _ := auth.VerifyPassword(strings.TrimSpace(pin), string(hash)); !ok {
 			outcome = ErrInvalidCredentials
-			failed++
-			var lockUntil *time.Time
-			if failed >= maxPINAttempts {
-				t := now.Add(pinLockout)
-				lockUntil, failed = &t, 0
-				// The try that locks the PIN already says so.
-				outcome = &PINLockedError{Until: t, Wait: pinLockout}
+			var failed int
+			if err := tx.QueryRow(ctx, `INSERT INTO door_pin_tries (tenant_id, event_id, device_id, failed_attempts) VALUES ($1, $2, $3, 1)
+			  ON CONFLICT (tenant_id, event_id, device_id) DO UPDATE SET failed_attempts = door_pin_tries.failed_attempts + 1
+			  RETURNING failed_attempts`, tenant, event, deviceID).Scan(&failed); err != nil {
+				return err
 			}
-			_, err := tx.Exec(ctx, `UPDATE door_pins SET failed_attempts = $2, locked_until = $3 WHERE event_id = $1 AND NOT manager`, event, failed, lockUntil)
+			if failed < maxPINAttempts {
+				return nil
+			}
+			// The try that locks the PIN already says so.
+			t := now.Add(pinLockout)
+			outcome = &PINLockedError{Until: t, Wait: pinLockout}
+			_, err := tx.Exec(ctx, `UPDATE door_pin_tries SET failed_attempts = 0, locked_until = $3 WHERE event_id = $1 AND device_id = $2`, event, deviceID, t)
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE door_pins SET failed_attempts = 0, locked_until = NULL WHERE event_id = $1 AND NOT manager`, event); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM door_pin_tries WHERE event_id = $1 AND device_id = $2`, event, deviceID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE door_devices SET last_seen_at = $2 WHERE id = $1`, deviceID, now); err != nil {

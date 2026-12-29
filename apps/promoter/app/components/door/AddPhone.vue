@@ -4,13 +4,15 @@ import { storeToRefs } from 'pinia'
 import { renderSVG } from 'uqr'
 import { useDoorStore } from '~/stores/door'
 import type { ApiError } from '~/types/event'
-import type { DoorPairing } from '~/types/door'
+import type { DoorDevice, DoorPairing } from '~/types/door'
 import { addressProblem, pairLink } from '~/utils/doorInstall'
+import { keyFingerprint } from '~/utils/sealed/keys'
 
 /**
  * Staff side of pairing: a one-time QR code that sets up another phone for
  * this event, so nobody signs in to the admin on a door phone. The device
- * list is asked every few seconds until the phone shows up in it.
+ * list is asked every few seconds until a phone shows up in it. Someone else
+ * may have used the code first, so the manager confirms it is their phone.
  */
 const props = defineProps<{ eventId: string, suggestedLabel: string }>()
 const store = useDoorStore()
@@ -26,6 +28,8 @@ watch(() => props.suggestedLabel, (l) => {
 
 const pairing = shallowRef<DoorPairing | null>(null)
 const name = ref('')
+/** The phone that used the code, until the manager says whose it is. */
+const joined = shallowRef<DoorDevice | null>(null)
 const done = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -44,6 +48,7 @@ onBeforeUnmount(stop)
 watch(() => props.eventId, () => {
   stop()
   pairing.value = null
+  joined.value = null
   done.value = ''
 })
 
@@ -72,13 +77,35 @@ async function check() {
   if (!p) return
   await store.fetchDevices().catch(() => undefined)
   if (pairing.value !== p) return
-  if (devices.value.some(d => d.id === p.id)) {
+  const phone = devices.value.find(d => d.id === p.id)
+  if (phone) {
     stop()
     pairing.value = null
-    done.value = `${name.value} is set up. It opens the guest list with the staff PIN.`
+    joined.value = phone
   } else if (Date.parse(p.expires_at) <= Date.now()) {
     stop()
     expired.value = true
+  }
+}
+
+function accept() {
+  joined.value = null
+  done.value = `${name.value} is set up. It opens the guest list with the staff PIN.`
+}
+
+async function refuse() {
+  const phone = joined.value
+  if (!phone) return
+  busy.value = true
+  error.value = ''
+  try {
+    await store.revokeDevice(phone.id)
+    joined.value = null
+    done.value = `${phone.label} was revoked and cannot log in. Make a new code for your phone.`
+  } catch {
+    error.value = `Could not revoke ${phone.label}. Check the connection and try again.`
+  } finally {
+    busy.value = false
   }
 }
 
@@ -110,7 +137,20 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-d
     <p v-if="done" role="status" class="ok">{{ done }}</p>
     <p v-if="error" role="alert" class="err">{{ error }}</p>
 
-    <form v-if="!pairing" class="row" @submit.prevent="create">
+    <div v-if="joined" class="joined" data-testid="door-joined">
+      <p role="status" class="txt">
+        <strong>A phone used the code for {{ joined.label }}. Is it yours?</strong>
+        <template v-if="joined.public_key"> Your phone shows this key fingerprint below the PIN pad:</template>
+        <template v-else> Your phone now asks for the door PIN.</template>
+      </p>
+      <p v-if="joined.public_key" class="fp" data-testid="door-joined-fp">{{ keyFingerprint(joined.public_key) }}</p>
+      <p class="txt">If your phone says the code does not work, or shows something else, another phone got in first: revoke it.</p>
+      <div class="row">
+        <button type="button" class="btn-hud btn-hud-cta" style="min-height:44px;" :disabled="busy" @click="accept">YES, IT'S MY PHONE</button>
+        <button type="button" class="btn-hud btn-hud-ghost" style="min-height:44px;color:var(--color-error);" :disabled="busy" @click="refuse">NO, REVOKE IT</button>
+      </div>
+    </div>
+    <form v-else-if="!pairing" class="row" @submit.prevent="create">
       <div style="display:grid;gap:4px;min-width:0;flex:1;">
         <label :for="`${uid}-l`" class="section-lbl">PHONE NAME</label>
         <input :id="`${uid}-l`" v-model="label" class="hud-input" maxlength="80" required @input="touched = true">
@@ -177,6 +217,18 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-d
   width: 200px;
   height: 200px;
   background: #fff;
+}
+.joined {
+  display: grid;
+  gap: 10px;
+}
+.fp {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
 }
 .code {
   margin: 0;

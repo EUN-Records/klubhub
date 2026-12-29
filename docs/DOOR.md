@@ -21,9 +21,12 @@ home screen. It works without signal once the guest list is loaded.
    - **iPhone:** tap **Share → Add to Home Screen**, open **Door** from the home
      screen and type the code there. An app on the iPhone home screen does not
      share data with Safari, so set it up inside the app.
-4. Press **GENERATE STAFF PIN** and tell it to the door team in person. Generate
+4. When a phone has used the code, the computer asks if it is yours. Compare the
+   key fingerprint with the one below the PIN pad on the phone. If they differ, or
+   the phone says the code does not work, press **NO, REVOKE IT** and make a new code.
+5. Press **GENERATE STAFF PIN** and tell it to the door team in person. Generate
    a manager PIN too: it is needed to add a guest at the door.
-5. On each phone, enter the staff PIN **while it has internet**. The guest list
+6. On each phone, enter the staff PIN **while it has internet**. The guest list
    downloads.
 
 A code sets up one phone and stops working after 10 minutes. It does not open
@@ -34,6 +37,11 @@ the guest list: that needs the PIN.
 Search a name or scan a ticket, then admit. Without signal, everything is kept
 on the phone and sent when it is back online. Keep the door open on the phone;
 logging out needs the PIN and internet to get back in.
+
+Five wrong PINs lock that phone for 15 minutes; the other phones keep working.
+If four phones are locked at once, no phone can log in. Phones that are already
+open are not affected. The **DOOR** tab names the locked phones, and a new staff PIN
+unlocks them.
 
 ## Cold nights and gloves
 
@@ -51,6 +59,12 @@ logging out needs the PIN and internet to get back in.
 Make a new code from the new event. Scan it, or press **OTHER EVENT? ENTER A NEW
 SETUP CODE** in the door app and type it. The new setup replaces
 the old one on the phone; you can then **REVOKE** the old entry in the list.
+
+## When someone leaves the team
+
+Removing a member revokes every door phone they added and cancels their unused
+setup codes, including phones that others use. Add those again with a new code.
+Then generate a new staff PIN, because they may know the old one.
 
 ## If a phone is lost
 

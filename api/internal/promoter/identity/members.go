@@ -27,9 +27,10 @@ var (
 
 // RemoveMember removes user from the caller's organisation (P2.6): its
 // memberships go, its sessions are revoked, its unused setup/reset links
-// are voided, and its member key and org key wraps are deleted. If it
-// held a wrap of the org sealed key, the key is marked for rotation
-// (member_removed). The user row stays (audit and created_by references).
+// are voided, and its member key and org key wraps are deleted. The door
+// devices it added are revoked and its unused pairing codes cancelled: it
+// may still hold those phones and know the PIN. If it or one of those
+// devices held a wrap of the org sealed key, the key is marked for rotation. The user row stays (audit and created_by references).
 // The caller cannot remove itself; only owners remove owners; the last
 // owner cannot be removed.
 func (s *Service) RemoveMember(ctx context.Context, by authz.Principal, user uuid.UUID) error {
@@ -80,16 +81,38 @@ func (s *Service) RemoveMember(ctx context.Context, by authz.Principal, user uui
 		if _, err := tx.Exec(ctx, `UPDATE setup_links SET used_at = $2 WHERE user_id = $1 AND used_at IS NULL`, user, now); err != nil {
 			return err
 		}
-		pending, err := sealed.ForgetMember(ctx, tx, tenant, user, by.Sub, now)
+		// Codes first: a phone using one right now either loses it here, or has
+		// committed its device by the time the next statement looks.
+		if _, err := tx.Exec(ctx, `DELETE FROM door_pairings WHERE created_by = $1`, user); err != nil {
+			return err
+		}
+		rows, err = tx.Query(ctx, `UPDATE door_devices SET revoked_at = $2 WHERE created_by = $1 AND revoked_at IS NULL RETURNING id`, user, now)
 		if err != nil {
 			return err
 		}
+		devices, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			return err
+		}
+		pending := false
+		for _, d := range devices {
+			held, err := sealed.ForgetDevice(ctx, tx, tenant, d, by.Sub, now)
+			if err != nil {
+				return err
+			}
+			pending = pending || held
+		}
+		held, err := sealed.ForgetMember(ctx, tx, tenant, user, by.Sub, now)
+		if err != nil {
+			return err
+		}
+		pending = pending || held
 		if err := s.emit(ctx, tx, tenant, "member", "removed", map[string]uuid.UUID{"user_id": user}); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, tenant, audit.Entry{
 			ActorID: by.Sub, Action: "member.removed", Resource: "user:" + user.String(), Allowed: true,
-			Reason: fmt.Sprintf("roles %v, %d sessions revoked, org key rotation pending: %t", roles, sessions.RowsAffected(), pending),
+			Reason: fmt.Sprintf("roles %v, %d sessions and %d door devices revoked, org key rotation pending: %t", roles, sessions.RowsAffected(), len(devices), pending),
 		})
 	})
 }
