@@ -103,8 +103,14 @@ This matters most for the future SaaS, where "operator" means us.
 | `sealed` | Ban list, private notes, document vault, fee negotiations | Never. Encrypted in the browser with keys the server does not hold. |
 
 Deleting an organisation destroys its data key (crypto-shredding), which
-makes its personal and financial data unreadable, including in backups
-taken earlier.
+makes its personal and financial data in the live database unreadable.
+
+**Backups taken earlier stay readable.** They hold the wrapped data key, and
+the KEK still opens it. `./klubhub backup` even stores the KEK beside the
+data. The same goes for a single event: a guest list erased today can be
+read from yesterday's backup until that backup is deleted. To keep guest
+names out of backups altogether, set `PROMOTER_BACKUP_GUESTS=false`
+([Operations](docs/OPERATIONS.md#keep-guest-names-out-of-backups)).
 
 ### Key custody (self-hosted)
 

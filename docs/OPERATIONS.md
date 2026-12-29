@@ -50,6 +50,23 @@ Verify that the archive exists and contains the expected database dump and objec
 
 Follow the script's help for restore syntax, and run it first against isolated disposable volumes with noncolliding host ports. Verify records, object downloads, and rendering afterward. Document the actual result; do not label an unexecuted drill as successful.
 
+### Keep guest names out of backups
+
+Erasing an event clears the live Promoter database only. Backups made before that still hold the names, together with the key that opens them. If a leaked backup would put your guests at risk, leave them out:
+
+```bash
+./klubhub set promoter PROMOTER_BACKUP_GUESTS=false
+```
+
+From then on, `./klubhub backup` and the backup before each update leave out guests, tickets and orders, check-ins, artists' guest allocations, door PINs, and sent emails and offers. Events, line-ups, venues, team accounts, finances, saved contacts and the ban list (which stays end-to-end encrypted) are still included.
+
+- **Restoring such a backup loses the guest lists.** If the server fails before a party, they have to be entered again. Avoid updating between filling a list and the end of the event.
+- Promoter must be running. The raw copy used for a stopped database would include every name, so the backup is refused; run `./klubhub start` first.
+- **Delete older backups yourself**, including copies elsewhere. The backup lists the ones on this server that can still hold names.
+- Snapshots of the whole server or its disk, made by your hosting provider for example, still include everything.
+
+Set it back to `true` to include guests again.
+
 ## Updating
 
 Updates go through the installer, never through a second stack or a manual image swap. From the install directory (default `~/klubhub`):
@@ -62,7 +79,7 @@ Updates go through the installer, never through a second stack or a manual image
 
 What an update does, in order:
 
-1. **Backs up first.** Databases (logical `pg_dump` while the stack is up, raw volume copy when it is stopped), Garage storage and the secrets/settings files are copied to `.local/backups/<timestamp>/`. A failed dump aborts the update — it never updates without a backup.
+1. **Backs up first.** Databases (logical `pg_dump` while the stack is up, raw volume copy when it is stopped), Garage storage and the secrets/settings files are copied to `.local/backups/<timestamp>/`. A failed dump aborts the update — it never updates without a backup. With [`PROMOTER_BACKUP_GUESTS=false`](#keep-guest-names-out-of-backups) guest lists are left out, and a stopped Promoter is refused.
 2. **Rolls the containers** to the newest published image for the selected ref and waits for both health endpoints.
 3. **Records the previous version** (ref, commit, image tags) in `.local/installer.env` as `KLUBHUB_PREV_*`.
 4. **Prunes dangling images.** Previous release tags are kept, so rollback stays possible.

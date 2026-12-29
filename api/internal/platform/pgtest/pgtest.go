@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib" // database/sql driver for goose
 	"github.com/testcontainers/testcontainers-go"
+	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
@@ -30,6 +32,21 @@ type DB struct {
 	// Relay is klubhub_relay: BYPASSRLS, but granted only the outbox.
 	Relay *pgxpool.Pool
 	stop  func()
+	exec  func(ctx context.Context, cmd []string, opts ...tcexec.ProcessOption) (int, io.Reader, error)
+}
+
+// Exec runs a command (pg_dump, psql) inside the database container and
+// returns its output.
+func (d *DB) Exec(ctx context.Context, cmd ...string) (string, error) {
+	code, r, err := d.exec(ctx, cmd, tcexec.Multiplexed())
+	if err != nil {
+		return "", err
+	}
+	out, err := io.ReadAll(r)
+	if err == nil && code != 0 {
+		err = fmt.Errorf("%s: exit %d: %s", cmd[0], code, out)
+	}
+	return string(out), err
 }
 
 // Close stops the container and closes the pools.
@@ -104,7 +121,7 @@ func StartPromoter() (*DB, error) {
 		owner.Close()
 		return fail(err)
 	}
-	return &DB{Owner: owner, App: app, Relay: relay, stop: func() {
+	return &DB{Owner: owner, App: app, Relay: relay, exec: container.Exec, stop: func() {
 		relay.Close()
 		app.Close()
 		owner.Close()

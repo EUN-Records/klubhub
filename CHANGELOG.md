@@ -29,6 +29,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
   count stays in view while scrolling, and the screen stays on where the phone
   allows it.
 
+- Installer: `./klubhub set promoter PROMOTER_BACKUP_GUESTS=false` keeps guest
+  lists, tickets and check-ins out of backups, so an erased name can't come
+  back from one. Restoring such a backup loses those lists
+  ([guide](docs/OPERATIONS.md#keep-guest-names-out-of-backups)).
+
 ### Changed
 
 - Contacts, venues, invoices, payments, finance entries, the billing profile,
@@ -42,6 +47,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- SECURITY.md said that deleting an organisation also makes its older backups
+  unreadable. It doesn't: they hold the key.
 - E-invoices work on ARM servers. The Compose files forced the x86 build of the
   e-invoice service, which can't start there without emulation.
 - Tracklists: finding a cover no longer crashes the app when a Spotify or

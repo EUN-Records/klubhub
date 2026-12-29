@@ -622,8 +622,15 @@ health_failed() { # label — update-aware failure after the stack was rolled
 }
 
 # ------------------------------------------------------------ management ----
+# Promoter tables left empty in backups with PROMOTER_BACKUP_GUESTS=false: all
+# that erasing an event touches, plus check-ins, which point at guests.
+# A Go test (retention package) checks this list against the schema.
+GUEST_TABLES="guests orders order_positions guest_allocations checkins door_pins outreach_requests email_messages"
+
 backup_stack() { # snapshot data + secrets before an update pulls new images
-  local ts dir tmp f db_user db_name
+  local ts dir tmp f db_user db_name guests older dump
+  guests="$(env_get "$DIR/.local/promoter.env" PROMOTER_BACKUP_GUESTS)"; guests="${guests:-true}"
+  [[ "$guests" =~ ^(true|false)$ ]] || die "PROMOTER_BACKUP_GUESTS must be true or false, not '$guests'. Nothing was backed up."
   ts="$(date -u +%Y%m%dT%H%M%SZ)"
   dir="$DIR/.local/backups/$ts"
   mkdir -p "$dir"
@@ -669,9 +676,20 @@ backup_stack() { # snapshot data + secrets before an update pulls new images
   fi
   if [[ "$PROMOTER" == 1 ]]; then
     if [[ -n "$(promoter_compose ps -q promoter-db 2>/dev/null)" ]]; then
-      promoter_compose exec -T promoter-db pg_dump -U klubhub_owner promoter >"$dir/promoter-postgres.sql" \
+      dump=(pg_dump -U klubhub_owner)
+      if [[ "$guests" == false ]]; then for f in $GUEST_TABLES; do dump+=("--exclude-table-data=public.$f"); done; fi
+      promoter_compose exec -T promoter-db "${dump[@]}" promoter >"$dir/promoter-postgres.sql" \
         || { rm -f "$dir/promoter-postgres.sql"; die "Promoter database dump failed; not updating without a backup. Back up manually, then re-run."; }
       ok "Promoter database dumped"
+      if [[ "$guests" == false ]]; then
+        warn "Guest lists, tickets and check-ins are not in this backup: restoring it loses them."
+        older="$(grep -lE '^COPY public\.guests ' "$DIR"/.local/backups/*/promoter-postgres.sql 2>/dev/null || true
+                 ls "$DIR"/.local/backups/*/promoter-postgres-data.tar.gz 2>/dev/null || true)"
+        if [[ -n "$older" ]]; then warn "These older backups can still hold guest names. Delete them, and any copies:"; printf '%s\n' "$older" | sed 's/^/      /'; fi
+      fi
+    elif [[ "$guests" == false ]] && docker volume inspect "${P_PROJECT}_promoter-db" >/dev/null 2>&1; then
+      # The raw copy below would hold every guest name.
+      die "Promoter's database is stopped, and copying its files would include guest names (PROMOTER_BACKUP_GUESTS=false). Start it with $DIR/klubhub start, then try again."
     else
       tmp="$(mktemp -d)"; mkdir -p "$tmp/data"
       if promoter_compose cp promoter-db:/var/lib/postgresql/data/. "$tmp/data" 2>/dev/null; then

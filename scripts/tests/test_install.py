@@ -613,6 +613,7 @@ case "$*" in
   *"cp storage:/data/."*)
     dest="${@: -1}"; mkdir -p "$dest"; echo obj > "$dest/object"; exit 0 ;;
   *"image prune"*) echo pruned; exit 0 ;;
+  "volume inspect"*) exit 0 ;;
   *) echo "unstubbed docker $*" >&2; exit 99 ;;
 esac
 '''
@@ -695,6 +696,46 @@ backup_stack'''), SB_RUNNING='1')
         for name in ('dj-postgres-data.tar.gz', 'promoter-postgres-data.tar.gz'):
             with tarfile.open(backup / name) as tf:
                 self.assertIn('data/PG_VERSION', tf.getnames())
+
+    def run_guest_backup(self, value, running='1', old_backup=False):
+        sb = Sandbox(self)
+        self.seed_install(sb)
+        with (sb.dir / '.local' / 'promoter.env').open('a') as f:
+            f.write(f'PROMOTER_BACKUP_GUESTS={value}\n')
+        if old_backup:
+            for name, text in (('20200101T000000Z', 'COPY public.guests (id) FROM stdin;'), ('20200102T000000Z', '-- none')):
+                (sb.dir / '.local' / 'backups' / name).mkdir(parents=True)
+                (sb.dir / '.local' / 'backups' / name / 'promoter-postgres.sql').write_text(text + '\n')
+        sb.stub('docker', self.DOCKER_STUB.replace('echo "-- Promoter dump"', 'echo "$*"'))
+        r = sb.bash(sourced(f'''DIR="{sb.dir}"; DJ=0; PROMOTER=1; BACKUP_ONLY=1
+P_PROJECT=klubhub-promoter; backup_stack'''), SB_RUNNING=running)
+        return r, sorted((sb.dir / '.local' / 'backups').glob('*/promoter-postgres*'))
+
+    def test_guest_data_is_left_out_only_when_asked(self):
+        for value, left_out in (('false', True), ('true', False)):
+            r, files = self.run_guest_backup(value)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            args = files[0].read_text()
+            for table in ('guests', 'orders', 'order_positions', 'checkins'):
+                self.assertEqual(f'--exclude-table-data=public.{table} ' in args, left_out, args)
+
+    def test_guest_free_backup_refuses_a_raw_copy(self):
+        r, files = self.run_guest_backup('false', running='0')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('guest names', r.stderr)
+        self.assertEqual(files, [])
+
+    def test_unclear_guest_setting_backs_up_nothing(self):
+        r, files = self.run_guest_backup('no')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('must be true or false', r.stderr)
+        self.assertEqual(files, [])
+
+    def test_older_backups_with_guests_are_named(self):
+        r, _ = self.run_guest_backup('false', old_backup=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('20200101T000000Z/promoter-postgres.sql', r.stdout + r.stderr)
+        self.assertNotIn('20200102T000000Z', r.stdout + r.stderr)
 
 
 class HealthGateTests(unittest.TestCase):
