@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -529,5 +530,125 @@ func TestRemovingAMemberRevokesTheDoorPhonesTheyAdded(t *testing.T) {
 	}
 	if _, err := svc.PairDoorDevice(ctx, ourCode.Code, nil); err != nil {
 		t.Fatalf("other codes keep working: %v", err)
+	}
+}
+
+func TestPairedPhoneOnlyWorksForItsEvent(t *testing.T) {
+	svc, c := fresh(t)
+	owner := ownerPrincipal(t, svc)
+	ctx := context.Background()
+	event, other := newEvent(t, owner.OrgID), newEvent(t, owner.OrgID)
+	ends := c.t.Add(8 * time.Hour).Truncate(time.Second)
+	if _, err := testDB.Owner.Exec(ctx, `UPDATE events SET starts_at = $2, ends_at = $3 WHERE id = $1`, event, c.t, ends); err != nil {
+		t.Fatal(err)
+	}
+	pin, err := svc.SetDoorPIN(ctx, owner, event, c.t.Add(30*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherPIN, err := svc.SetDoorPIN(ctx, owner, other, c.t.Add(30*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := svc.CreateDoorPairing(ctx, owner, event, "Door")
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, err := svc.PairDoorDevice(ctx, code.Code, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser, err := svc.RegisterDoorDevice(ctx, owner, "Browser")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.DoorLogin(ctx, phone.Token, other, otherPIN); !errors.Is(err, identity.ErrDeviceWrongEvent) {
+		t.Fatalf("another event: %v", err)
+	}
+	over := ends.Add(6 * time.Hour)
+	c.t = over.Add(-time.Second) // the party ran late
+	res, err := svc.DoorLogin(ctx, phone.Token, event, pin)
+	if err != nil || !res.Expires.Equal(over) {
+		t.Fatalf("its event, late: session until %v, want %v: %v", res.Expires, over, err)
+	}
+	c.t = over
+	r, _ := authenticate(svc, res.Cookie)
+	if p, err := svc.Authenticate(r); err == nil {
+		t.Fatalf("the session ends with the event: %+v", p)
+	}
+	if _, err := svc.DoorLogin(ctx, phone.Token, event, pin); !errors.Is(err, identity.ErrDeviceWrongEvent) {
+		t.Fatalf("the event is over: %v", err)
+	}
+	if _, err := svc.CreateDoorPairing(ctx, owner, event, "Late"); !errors.Is(err, identity.ErrEventOver) {
+		t.Fatalf("a code for an event that is over: %v", err)
+	}
+	for id, p := range map[uuid.UUID]string{event: pin, other: otherPIN} {
+		if _, err := svc.DoorLogin(ctx, browser.Token, id, p); err != nil {
+			t.Fatalf("a browser registered by a member works for any event: %v", err)
+		}
+	}
+	list, err := svc.DoorDevices(ctx, owner)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("devices: %+v %v", list, err)
+	}
+	for _, d := range list {
+		if bound := d.EventID != nil && *d.EventID == event && d.EventTitle != nil && *d.EventTitle == "Night"; bound != (d.ID == phone.ID) {
+			t.Fatalf("event of %s: %+v", d.Label, d)
+		}
+	}
+}
+
+func TestAddingAndRevokingADoorDeviceIsAudited(t *testing.T) {
+	svc, _ := fresh(t)
+	owner := ownerPrincipal(t, svc)
+	ctx := context.Background()
+	event := newEvent(t, owner.OrgID)
+	newCode := func() identity.DoorPairing {
+		t.Helper()
+		p, err := svc.CreateDoorPairing(ctx, owner, event, "Anna's phone")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	revoke := func(id uuid.UUID) {
+		t.Helper()
+		if err := svc.RevokeDoorDevice(ctx, owner, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	used, cancelled := newCode(), newCode()
+	if _, err := svc.PairDoorDevice(ctx, used.Code, nil); err != nil {
+		t.Fatal(err)
+	}
+	browser, err := svc.RegisterDoorDevice(ctx, owner, "Browser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoke(cancelled.ID)
+	revoke(used.ID)
+	revoke(used.ID) // changes nothing, so it is not logged again
+	revoke(uuid.New())
+
+	phone := "device:" + used.ID.String()
+	for id, want := range map[uuid.UUID][]string{
+		used.ID:      {owner.Sub + " code_created", phone + " added", owner.Sub + " revoked"},
+		cancelled.ID: {owner.Sub + " code_created", owner.Sub + " code_cancelled"},
+		browser.ID:   {owner.Sub + " added"},
+	} {
+		var got []string
+		if err := testDB.Owner.QueryRow(ctx, `SELECT array_agg(actor_id || ' ' || replace(action, 'door_device.', '') ORDER BY id)
+		  FROM audit_log WHERE resource = $1`, "door_device:"+id.String()).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("audit of %s: %v, want %v", id, got, want)
+		}
+	}
+	var all, named int
+	if err := testDB.Owner.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE audit_log::text LIKE '%Anna%') FROM audit_log
+	  WHERE action LIKE 'door_device.%' AND tenant_id = $1`, owner.OrgID).Scan(&all, &named); err != nil || all != 6 || named != 0 {
+		t.Fatalf("%d entries, %d with the phone's name: %v", all, named, err)
 	}
 }

@@ -188,6 +188,9 @@ export interface DoorDevice {
   created_at: string
   last_seen_at: string | null
   revoked_at: string | null
+  /** The only event a phone set up with a code works for; null: any event. */
+  event_id?: string | null
+  event_title?: string | null
   /** P2.6, if the API includes them: the device's X25519 public key and whether it holds the active wrap. */
   public_key?: string | null
   has_wrap?: boolean

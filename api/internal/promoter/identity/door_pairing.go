@@ -24,6 +24,9 @@ const (
 	pairingAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 )
 
+// ErrEventOver: the event ended too long ago to set up phones for it.
+var ErrEventOver = errors.New("identity: event is over")
+
 // DoorPairing is a one-time code that registers one phone for one event.
 // ID becomes the device's id, so the manager's screen can see it arrive.
 type DoorPairing struct {
@@ -80,19 +83,26 @@ func (s *Service) CreateDoorPairing(ctx context.Context, by authz.Principal, eve
 		if _, err := tx.Exec(ctx, `DELETE FROM door_pairings WHERE expires_at <= $1`, now); err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM events WHERE id = $1)`, event).Scan(&exists); err != nil {
-			return err
-		}
-		if !exists {
+		var ends time.Time
+		err := tx.QueryRow(ctx, `SELECT ends_at FROM events WHERE id = $1`, event).Scan(&ends)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvalidInput
+		}
+		if err != nil {
+			return err
 		}
 		if err := retention.EnsureNotPurged(ctx, tx, event); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO door_pairings (id, tenant_id, event_id, label, code_hash, created_by, expires_at)
+		if !now.Before(ends.Add(doorEventGrace)) {
+			return ErrEventOver
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO door_pairings (id, tenant_id, event_id, label, code_hash, created_by, expires_at)
 		  VALUES ($1, $2, $3, $4, $5, $6, $7)`, p.ID, tenant, event, label, hash, userIDFromSub(by.Sub), p.ExpiresAt)
-		return err
+		if err != nil {
+			return err
+		}
+		return auditDevice(ctx, tx, tenant, by.Sub, "code_created", p.ID, "event:"+event.String())
 	})
 	if err != nil {
 		return DoorPairing{}, err
@@ -101,7 +111,7 @@ func (s *Service) CreateDoorPairing(ctx context.Context, by authz.Principal, eve
 }
 
 // PairDoorDevice uses a pairing code: it registers the calling phone and
-// deletes the code. The phone still needs the door PIN to see any guest. An
+// deletes the code. The phone works for that event only and still needs the door PIN to see any guest. An
 // unknown, used, cancelled or expired code is always ErrInvalidLink. Codes
 // carry 50 random bits and live ten minutes, so guessing one is hopeless.
 func (s *Service) PairDoorDevice(ctx context.Context, code string, publicKey []byte) (PairedDevice, error) {
@@ -137,9 +147,13 @@ func (s *Service) PairDoorDevice(ctx context.Context, code string, publicKey []b
 		if err := retention.EnsureNotPurged(ctx, tx, d.Event.ID); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO door_devices (id, tenant_id, label, token_hash, created_by, public_key) VALUES ($1, $2, $3, $4, $5, $6)`,
-			d.ID, tenant, d.Label, tok.Hash, by, publicKey)
-		return err
+		_, err = tx.Exec(ctx, `INSERT INTO door_devices (id, tenant_id, label, token_hash, created_by, public_key, event_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			d.ID, tenant, d.Label, tok.Hash, by, publicKey, d.Event.ID)
+		if err != nil {
+			return err
+		}
+		// Nobody is signed in here; who made the code is in code_created, same id.
+		return auditDevice(ctx, tx, tenant, "device:"+d.ID.String(), "added", d.ID, "setup code, event:"+d.Event.ID.String())
 	})
 	if err != nil {
 		return PairedDevice{}, err

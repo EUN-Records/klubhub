@@ -147,6 +147,7 @@ const lockedUntil = ref<number | null>(null)
 const LOGIN_ERRORS: Record<string, string> = {
   invalid_credentials: 'Wrong PIN. After 5 wrong tries this phone locks for 15 minutes.',
   pin_expired: 'This door PIN has expired. Ask a manager for a new one (the event’s DOOR tab).',
+  device_wrong_event: 'This phone was set up for another night, or its night is over. Ask a manager for a new setup code.',
   network_error: 'No connection. The first login needs the network; after that the door works offline.',
   not_prepared: 'This browser is not a door device.',
   event_purged: 'Guest names for this event were erased after the night, so there is no list to open.',

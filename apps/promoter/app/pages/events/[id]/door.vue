@@ -108,6 +108,8 @@ async function provision(d: DoorDevice) {
 const tz = computed(() => current.value?.timezone ?? 'UTC')
 const eventRef = computed(() => (current.value ? { id: current.value.id, title: current.value.title, starts_at: current.value.starts_at } : null))
 const deviceState = computed(() => (!device.value ? 'none' : device.value.event.id === id.value ? 'this' : 'other'))
+/** Set up with a code, so it cannot switch to this event. */
+const deviceBound = computed(() => !!devices.value.find(d => d.id === device.value?.id)?.event_id)
 
 // ---------------------------------------------------------------- this browser
 const label = ref('')
@@ -303,9 +305,9 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
           </div>
         </template>
         <template v-else>
-          <p class="txt">This browser is the door device <strong>{{ device!.label }}</strong> for <strong>{{ device!.event.title }}</strong>.</p>
+          <p class="txt">This browser is the door device <strong>{{ device!.label }}</strong> for <strong>{{ device!.event.title }}</strong>.<template v-if="deviceBound"> It was set up with a code, so it works for that event only. Forget it here to use this browser for this event.</template></p>
           <div class="row">
-            <button type="button" class="btn-hud btn-hud-cta" style="min-height:44px;" @click="switchEvent">USE IT FOR THIS EVENT</button>
+            <button v-if="!deviceBound" type="button" class="btn-hud btn-hud-cta" style="min-height:44px;" @click="switchEvent">USE IT FOR THIS EVENT</button>
             <button type="button" class="btn-hud btn-hud-ghost" style="min-height:44px;" @click="forget">FORGET ON THIS BROWSER</button>
           </div>
         </template>
@@ -360,7 +362,7 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
             <span v-else-if="sealedTag(d)" class="data-frag sealed-tag" :class="`t-${sealedTag(d)}`" :data-testid="`door-sealed-${d.label}`">
               {{ SEALED_TAG[sealedTag(d)!] }}
             </span>
-            <div class="hint">Added {{ when(d.created_at) }} · last login {{ when(d.last_seen_at) }}</div>
+            <div class="hint">Added {{ when(d.created_at) }} · last login {{ when(d.last_seen_at) }} · {{ d.event_id ? `only for ${d.event_title}` : 'any event' }}</div>
             <div v-if="!d.revoked_at && d.public_key" class="hint">
               KEY FINGERPRINT <span class="mono fpv" :data-testid="`door-fp-${d.label}`">{{ keyFingerprint(d.public_key) }}</span>
               <ClientOnly>

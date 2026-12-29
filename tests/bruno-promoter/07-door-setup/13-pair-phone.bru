@@ -29,5 +29,6 @@ tests {
     expect(b.id).to.equal(bru.getVar("pairingId"));
     expect(b.token).to.match(/^v1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
     expect(b.event.title).to.be.a("string");
+    bru.setVar("pairedToken", b.token); // secret: runtime only
   });
 }
