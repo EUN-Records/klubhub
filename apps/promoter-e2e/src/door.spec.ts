@@ -292,7 +292,13 @@ test.describe('offline door (mock API)', () => {
     expect(phone.url()).not.toContain(code);
     await phone.getByRole('button', { name: 'SET UP THIS PHONE' }).click();
     await expect(phone.getByRole('heading', { name: 'Klubnacht 03', level: 1 })).toBeVisible();
-    await expect(add.getByRole('status')).toContainText(`Phone ${t} is set up`, { timeout: 15_000 });
+    // The manager compares the phone's fingerprint before the phone counts as set up.
+    await expect(add.getByTestId('door-joined')).toContainText(`A phone used the code for Phone ${t}. Is it yours?`, { timeout: 15_000 });
+    const fp = (await add.getByTestId('door-joined-fp').textContent() ?? '').trim();
+    expect(fp).not.toBe('');
+    await expect(phone.getByTestId('door-device-fp')).toContainText(fp);
+    await add.getByRole('button', { name: "YES, IT'S MY PHONE" }).click();
+    await expect(add.getByRole('status')).toContainText(`Phone ${t} is set up`);
 
     await enterPin(phone, '135790');
     const search = phone.getByLabel('Search guests and tickets');
@@ -312,6 +318,27 @@ test.describe('offline door (mock API)', () => {
     await expect(other.getByRole('alert')).toContainText('already used');
     await other.context().close();
     await ctx.close();
+  });
+
+  test('a stranger who used the code first is revoked from the same screen', async ({ page }) => {
+    const label = `Taken ${tag()}`;
+    await page.goto('/events/e-klubnacht/door');
+    await hydrated(page);
+    const add = page.getByTestId('door-add-phone');
+    await add.getByLabel('PHONE NAME').fill(label);
+    await add.getByRole('button', { name: 'SHOW SETUP CODE' }).click();
+    const code = (await add.getByTestId('door-pair-code').textContent() ?? '').trim();
+    const paired = await page.request.post('/api/v1/door/pair', { headers: CSRF, data: { code } });
+    expect(paired.ok()).toBe(true);
+    const { token } = await paired.json() as { token: string };
+
+    await expect(add.getByTestId('door-joined')).toContainText('Your phone now asks for the door PIN', { timeout: 15_000 });
+    await expect(add.getByText('is set up')).toHaveCount(0);
+    await add.getByRole('button', { name: 'NO, REVOKE IT' }).click();
+    await expect(add.getByRole('status')).toContainText(`${label} was revoked`);
+    const login = await page.request.post('/api/v1/door/login', { headers: CSRF, data: { device_token: token, event_id: 'e-klubnacht', pin: '135790' } });
+    expect(login.status()).toBe(401);
+    expect(await login.text()).toContain('device_revoked');
   });
 
   test('an iPhone is told to add the app first, then types the code inside it', async ({ page, browser, baseURL }) => {

@@ -224,10 +224,11 @@ export interface PinResult {
   manager?: boolean
 }
 
-/** A live PIN window; locked_until is set while too many wrong tries lock it. */
+/** A live PIN window; locked_until is set while too many wrong tries lock it, for locked_devices only when those are named. */
 export interface PinWindow {
   valid_until: string
   locked_until?: string | null
+  locked_devices?: string[]
 }
 
 export interface PinStatus {

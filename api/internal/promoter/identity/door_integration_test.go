@@ -107,7 +107,7 @@ func TestDoorLoginRefusesUnknownDevicesAndLocksOutPINGuessing(t *testing.T) {
 		t.Fatalf("the 5th wrong PIN must lock for 15 minutes, got %v", err)
 	}
 	if _, err := svc.DoorLogin(ctx, device.Token, event, pin); !errors.As(err, &locked) || locked.Wait != 15*time.Minute {
-		t.Fatalf("PIN guessing must lock the event out, even for the right PIN, got %v", err)
+		t.Fatalf("PIN guessing must lock the device out, even for the right PIN, got %v", err)
 	}
 	// An unknown device still learns nothing about the lock.
 	if _, err := svc.DoorLogin(ctx, fake.Cookie, event, pin); !errors.Is(err, identity.ErrInvalidCredentials) {
@@ -344,5 +344,190 @@ func TestPairingCodeRegistersOnePhoneOnce(t *testing.T) {
 	}
 	if _, err := svc.CreateDoorPairing(ctx, owner, event, " "); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Fatalf("an empty label: %v", err)
+	}
+}
+
+func wrongPIN(pin string) string {
+	if pin == "000000" {
+		return "111111"
+	}
+	return "000000"
+}
+
+func TestWrongPINsLockOnlyThePhoneThatTypedThem(t *testing.T) {
+	svc, c := fresh(t)
+	owner := ownerPrincipal(t, svc)
+	ctx := context.Background()
+	event, other := newEvent(t, owner.OrgID), newEvent(t, owner.OrgID)
+	pin, _ := svc.SetDoorPIN(ctx, owner, event, c.t.Add(10*time.Hour))
+	otherPIN, _ := svc.SetDoorPIN(ctx, owner, other, c.t.Add(10*time.Hour))
+	phones := make([]identity.DoorDevice, 5)
+	for i := range phones {
+		phones[i], _ = svc.RegisterDoorDevice(ctx, owner, "Door "+string(rune('1'+i)))
+	}
+	try := func(d identity.DoorDevice, p string) error {
+		_, err := svc.DoorLogin(ctx, d.Token, event, p)
+		return err
+	}
+	isLocked := func(err error) bool {
+		var locked *identity.PINLockedError
+		return errors.As(err, &locked)
+	}
+	status := func() identity.PINWindow {
+		t.Helper()
+		st, err := svc.DoorPINStatus(ctx, owner, event)
+		if err != nil || st.Staff == nil {
+			t.Fatalf("status %+v %v", st, err)
+		}
+		return *st.Staff
+	}
+
+	// Logging in to another event must not reset the count for this one.
+	for range 4 {
+		_ = try(phones[0], wrongPIN(pin))
+	}
+	if _, err := svc.DoorLogin(ctx, phones[0].Token, other, otherPIN); err != nil {
+		t.Fatal(err)
+	}
+	if err := try(phones[0], wrongPIN(pin)); !isLocked(err) {
+		t.Fatalf("the 5th wrong try locks: %v", err)
+	}
+	if err := try(phones[0], pin); !isLocked(err) {
+		t.Fatalf("the locked phone is refused even with the right PIN: %v", err)
+	}
+	if err := try(phones[4], pin); err != nil {
+		t.Fatalf("the other phones still log in: %v", err)
+	}
+	if st := status(); st.LockedUntil == nil || len(st.LockedDevices) != 1 || st.LockedDevices[0] != "Door 1" {
+		t.Fatalf("the status names the locked phone: %+v", st)
+	}
+
+	// Four phones locked at once lock the PIN for every phone.
+	for _, d := range phones[1:4] {
+		c.t = c.t.Add(time.Minute)
+		for range 5 {
+			_ = try(d, wrongPIN(pin))
+		}
+	}
+	var locked *identity.PINLockedError
+	if err := try(phones[4], pin); !errors.As(err, &locked) || locked.Wait != 12*time.Minute {
+		t.Fatalf("four locked phones lock all, until the first lock ends: %v", err)
+	}
+	if st := status(); st.LockedUntil == nil || !st.LockedUntil.Equal(locked.Until) || st.LockedDevices != nil {
+		t.Fatalf("a lock for every phone names none: %+v", st)
+	}
+
+	// Revoking one of them opens the door again for the others.
+	if err := svc.RevokeDoorDevice(ctx, owner, phones[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := try(phones[4], pin); err != nil {
+		t.Fatalf("after revoking a locked phone: %v", err)
+	}
+	if err := try(phones[1], pin); !isLocked(err) {
+		t.Fatalf("the remaining locks stand: %v", err)
+	}
+	// A new manager PIN changes nothing for the staff PIN's locks.
+	if _, err := svc.SetManagerPIN(ctx, owner, event, c.t.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := try(phones[1], pin); !isLocked(err) {
+		t.Fatalf("a manager PIN must not lift the staff lock: %v", err)
+	}
+}
+
+func TestParallelWrongPINsCannotPassTheLimit(t *testing.T) {
+	svc, c := fresh(t)
+	owner := ownerPrincipal(t, svc)
+	ctx := context.Background()
+	event := newEvent(t, owner.OrgID)
+	device, _ := svc.RegisterDoorDevice(ctx, owner, "Door 1")
+	pin, _ := svc.SetDoorPIN(ctx, owner, event, c.t.Add(10*time.Hour))
+	errs := make(chan error, 12)
+	for range cap(errs) {
+		go func() {
+			_, err := svc.DoorLogin(ctx, device.Token, event, wrongPIN(pin))
+			errs <- err
+		}()
+	}
+	wrong := 0
+	for range cap(errs) {
+		if err := <-errs; errors.Is(err, identity.ErrInvalidCredentials) {
+			wrong++
+		} else if locked := new(identity.PINLockedError); !errors.As(err, &locked) {
+			t.Fatal(err)
+		}
+	}
+	if wrong != 4 {
+		t.Fatalf("%d tries were judged before the lock, want 4 and the one that locks", wrong)
+	}
+}
+
+func TestRemovingAMemberRevokesTheDoorPhonesTheyAdded(t *testing.T) {
+	svc, c := fresh(t)
+	owner := ownerPrincipal(t, svc)
+	ctx := context.Background()
+	event := newEvent(t, owner.OrgID)
+	pin, _ := svc.SetDoorPIN(ctx, owner, event, c.t.Add(10*time.Hour))
+	invite, err := svc.Invite(ctx, owner, "booker@nachtwerk.example", "booker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.AcceptInvite(ctx, invite, "Bo Booker", "the booker's own passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.Login(ctx, identity.LoginInput{Email: "booker@nachtwerk.example", Password: "the booker's own passphrase"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := authenticate(svc, res.Cookie)
+	booker, err := svc.Authenticate(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair := func(by authz.Principal) identity.PairedDevice {
+		t.Helper()
+		p, err := svc.CreateDoorPairing(ctx, by, event, "Door")
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := svc.PairDoorDevice(ctx, p.Code, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	theirs, ours := pair(booker), pair(owner)
+	registered, err := svc.RegisterDoorDevice(ctx, booker, "Browser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.DoorLogin(ctx, theirs.Token, event, pin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirCode, _ := svc.CreateDoorPairing(ctx, booker, event, "Later")
+	ourCode, _ := svc.CreateDoorPairing(ctx, owner, event, "Later")
+
+	if err := svc.RemoveMember(ctx, owner, uuid.MustParse(strings.TrimPrefix(booker.Sub, "local:"))); err != nil {
+		t.Fatal(err)
+	}
+	r, _ = authenticate(svc, session.Cookie)
+	if p, err := svc.Authenticate(r); err == nil {
+		t.Fatalf("the open door session must end: %+v", p)
+	}
+	for _, token := range []string{theirs.Token, registered.Token} {
+		if _, err := svc.DoorLogin(ctx, token, event, pin); !errors.Is(err, identity.ErrDeviceRevoked) {
+			t.Fatalf("their phone: %v", err)
+		}
+	}
+	if _, err := svc.PairDoorDevice(ctx, theirCode.Code, nil); !errors.Is(err, identity.ErrInvalidLink) {
+		t.Fatalf("their unused code: %v", err)
+	}
+	if _, err := svc.DoorLogin(ctx, ours.Token, event, pin); err != nil {
+		t.Fatalf("other phones keep working: %v", err)
+	}
+	if _, err := svc.PairDoorDevice(ctx, ourCode.Code, nil); err != nil {
+		t.Fatalf("other codes keep working: %v", err)
 	}
 }

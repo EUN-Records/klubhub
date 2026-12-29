@@ -187,7 +187,7 @@ const at = (iso: string) => `${dayLabel(iso, tz.value).toUpperCase()} ${timeLabe
 const statusLine = (s: PinWindow | null | undefined) =>
   (s ? `VALID UNTIL ${at(s.valid_until)}` : 'NOT SET')
 const lockLine = (s: PinWindow | null | undefined) =>
-  (s?.locked_until && Date.parse(s.locked_until) > Date.now() ? `LOCKED UNTIL ${timeLabel(s.locked_until, tz.value)} · A NEW PIN UNLOCKS IT` : '')
+  (s?.locked_until && Date.parse(s.locked_until) > Date.now() ? `LOCKED UNTIL ${timeLabel(s.locked_until, tz.value)}${s.locked_devices?.length ? ` ON ${s.locked_devices.join(', ').toUpperCase()}` : ''} · A NEW PIN UNLOCKS IT` : '')
 
 // ---------------------------------------------------------------- devices
 async function revoke(d: { id: string, label: string }) {

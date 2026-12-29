@@ -127,8 +127,9 @@ taken earlier.
 - A self-hosted instance is meant to stay private (plan decision D2): the
   compose file publishes on `127.0.0.1` only. Public event pages, RSVP and
   submission links are a SaaS surface.
-- Door PINs are 6 digits. They only work from a registered device and lock
-  out after 5 attempts per event.
+- Door PINs are 6 digits. They only work from a registered device. 5 wrong
+  attempts lock that device out of the event for 15 minutes; 4 devices locked at
+  once lock every device out. A new staff PIN lifts the locks.
 - Zitadel access tokens may not carry `amr`/`auth_time`; in that case
   second-factor and recent-login checks deny (fail closed) until verified
   against a real Zitadel deployment.

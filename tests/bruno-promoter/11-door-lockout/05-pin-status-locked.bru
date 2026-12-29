@@ -18,6 +18,7 @@ assert {
   res.status: eq 200
   res.body.staff.valid_until: isString
   res.body.staff.locked_until: isString
+  res.body.staff.locked_devices: isArray
 }
 
 tests {

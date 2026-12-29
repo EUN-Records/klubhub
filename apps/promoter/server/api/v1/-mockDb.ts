@@ -723,7 +723,7 @@ export const doorDevices: DeviceRow[] = [
   { id: 'dd-front', label: 'Front door phone', token: 'mock-door-token-front', created_at: iso(-5), last_seen_at: null, revoked_at: null, public_key: null },
 ]
 
-interface PinRow { pin: string, valid_until: string, verifier?: ManagerPinVerifier, locked_until?: string }
+interface PinRow { pin: string, valid_until: string, verifier?: ManagerPinVerifier, locked_until?: string, locked_devices?: string[] }
 const doorPins = new Map<string, { staff?: PinRow, manager?: PinRow }>([
   ['e-klubnacht', { manager: { pin: MOCK_MANAGER_PIN, valid_until: iso(6, 14) } }],
 ])
@@ -814,7 +814,7 @@ export function doorPinStatus(eventId: string): PinStatus {
   findEvent(eventId)
   const p = doorPins.get(eventId) ?? {}
   const live = (r?: PinRow) => (r && Date.parse(r.valid_until) > Date.now()
-    ? { valid_until: r.valid_until, locked_until: r.locked_until && Date.parse(r.locked_until) > Date.now() ? r.locked_until : null }
+    ? { valid_until: r.valid_until, ...(r.locked_until && Date.parse(r.locked_until) > Date.now() ? { locked_until: r.locked_until, locked_devices: r.locked_devices } : { locked_until: null }) }
     : null)
   return { staff: live(p.staff), manager: live(p.manager) }
 }
@@ -830,7 +830,7 @@ export function doorLogin(b: { device_token?: string, event_id?: string, pin?: s
   if (pin === MOCK_LOCKED_PIN) {
     // Only this PIN answers "locked" (parallel e2e runs share the mock); the status still shows the lock.
     const until = new Date(Date.now() + 15 * 60_000).toISOString()
-    if (staff) staff.locked_until = until
+    if (staff) Object.assign(staff, { locked_until: until, locked_devices: [d.label] })
     throw createError({ statusCode: 429, data: { error: 'pin_locked', retry_after: until } })
   }
   const expires = staff && Date.parse(staff.valid_until) > Date.now() ? staff.valid_until : new Date(Date.now() + 12 * 3_600_000).toISOString()
