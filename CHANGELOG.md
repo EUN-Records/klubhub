@@ -19,6 +19,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - The sample data of the Promoter dev server uses invented names only.
+- klubhub.io lists the KlubHub Promoter features one by one, like KlubHub DJ.
 
 ## [1.5.1] - 2026-12-30
 

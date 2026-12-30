@@ -50,6 +50,7 @@ h1 span, h2 span { color: var(--color-primary); }
 h2 { font-size: var(--t-h2); }
 h3 { font-size: var(--t-h3); }
 .dj-panel { display: grid; grid-template-columns: 1fr 1.1fr; position: relative; background: var(--color-surface-container-lowest); border: 1px dashed var(--color-outline); }
+.dj-panel + .dj-panel { margin-top: var(--s5); }
 .dj-intro { padding: var(--s5); }
 .dj-intro h3 { font-size: var(--t-h2); margin: var(--s4) 0 var(--s3); }
 .dj-intro p { margin-bottom: var(--s3); }
@@ -67,7 +68,6 @@ dd { margin: var(--s1) 0 0 var(--s6); color: var(--color-on-surface-variant); fo
 .future-product { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s4); align-items: center; border-bottom: var(--line); padding: var(--s5) 0; }
 .future-product h3 { font-size: var(--t-h3); margin-top: var(--s1); }
 .future-product > p { font-size: var(--t-small); color: var(--color-on-surface-variant); }
-.future-product .button { margin-top: var(--s2); }
 .ownership { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s7); }
 .ownership h2 { margin-top: var(--s4); line-height: 1.15; }
 .ownership-copy p + p { margin-top: var(--s3); }
@@ -151,7 +151,7 @@ nav a:hover { border-bottom-color: var(--color-primary); }
 .features div { box-shadow: inset 0 0 0 0 var(--color-primary); }
 .features div:hover { background: var(--color-surface-container-low); box-shadow: inset 3px 0 0 0 var(--color-primary); }
 .features div:hover .eyebrow { color: var(--color-primary); }
-.signal-current:hover { background: var(--color-surface-container-high); color: inherit; }
+.signal-current:hover, a.signal-next:hover { background: var(--color-surface-container-high); color: inherit; }
 .button:focus-visible, .newsletter-submit:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
 
 /* Movement is translate and opacity only, and only for people who have not

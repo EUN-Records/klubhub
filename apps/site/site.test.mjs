@@ -143,6 +143,22 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   assert.doesNotMatch(html, /US e-invoice|USA e-invoice|United States e-invoice/i);
 });
 
+test('lists the KlubHub Promoter modules the same way, as a preview', async () => {
+  const html = await read('index.html');
+  const panel = html.match(/<article id="promoter"[\s\S]*?<\/article>/)[0];
+  for (const feature of [
+    'Events and lineups', 'Venue book', 'Guest lists', 'Ticket import', 'Door app', 'Event report',
+    'Announcement pack', 'Audience list', 'Booking offers', 'Sealed ban list', 'Guest privacy',
+  ]) {
+    assert.ok(panel.includes(`</span>${feature}</dt>`), feature);
+  }
+  assert.match(panel, /SELF-HOSTING PREVIEW/);
+  // Claimed with their limits.
+  assert.match(panel, /only where your provider permits it/);
+  assert.match(panel, /Not part of the browser demo/);
+  assert.match(html, /<a class="signal-next" href="#promoter">/);
+});
+
 // Prices in the business plan are hypotheses that no customer has been asked
 // about. The page may say what is free and what will be hosted, but it must not
 // quote a price, a plan name with a price, or a billing period.
