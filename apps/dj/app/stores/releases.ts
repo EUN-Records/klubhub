@@ -118,7 +118,7 @@ export const useReleaseStore = defineStore('releases', () => {
     error.value = null
     try {
       await $fetch(`/api/v1/releases/${id}`, { method: 'DELETE' })
-      current.value = null
+      if (current.value?.id === id) current.value = null
       await fetchReleases()
       return true
     } catch (e) {

@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Releases: EDIT and DELETE on a release's page. The form for a new release now
+  has every field as well: label, distributor, format and notes. The page shows
+  those details.
+- Demo: a release's page works, with status, deadlines, links and checklist.
+  Until now it only showed RETRY.
+
 ## [1.5.1] - 2026-12-30
 
 ### Upgrade notes
