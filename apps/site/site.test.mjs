@@ -63,14 +63,31 @@ test('local links resolve and section IDs are unique', async () => {
   }
 });
 
-test('links to the browser demo, which stays out of the sitemap', async () => {
+test('links to the browser demos, which stay out of the sitemap', async () => {
   const html = await read('index.html');
   // Hero actions and the KlubHub DJ panel (next to "Get started").
   const links = html.match(/href="https:\/\/klubhub\.io\/demo\/"/g) ?? [];
   assert.ok(links.length >= 2, `expected two demo links, found ${links.length}`);
   assert.match(html, /Try the demo/);
+  assert.match(html, /href="https:\/\/klubhub\.io\/demo\/promoter\/"/);
   // The demo is noindex (docs/DEMO.md), so it is not listed for crawlers.
   assert.doesNotMatch(await read('sitemap.xml'), /\/demo\//);
+});
+
+test('the 404 page sends Promoter demo links back into the demo, and nothing else', async () => {
+  const html = await read('404.html');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const visit = (pathname) => {
+    const saved = {};
+    let to = null;
+    new Function('location', 'sessionStorage', script)(
+      { pathname, search: '?a=1', hash: '', replace: (url) => { to = url; } },
+      { setItem: (key, value) => { saved[key] = value; } },
+    );
+    return { to, path: saved['klubhub-demo-path'] };
+  };
+  assert.deepEqual(visit('/demo/promoter/events/e-1/guests'), { to: '/demo/promoter/', path: '/demo/promoter/events/e-1/guests?a=1' });
+  assert.deepEqual(visit('/nothing-here'), { to: null, path: undefined });
 });
 
 test('uses application design tokens and ships all local fonts', async () => {

@@ -74,7 +74,7 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for what hardened between the last feature 
 
 ## Quick start
 
-Not ready to install anything? **[Try the browser-only demo](https://klubhub.io/demo/)** — the real app with fictional sample data, running entirely client-side. Nothing you enter leaves your browser. See [`docs/DEMO.md`](./docs/DEMO.md).
+Not ready to install anything? **[Try the browser-only demo](https://klubhub.io/demo/)** — the real app with fictional sample data, running entirely client-side. Nothing you enter leaves your browser. KlubHub Promoter has [its own demo](https://klubhub.io/demo/promoter/). See [`docs/DEMO.md`](./docs/DEMO.md).
 
 Choose a mode. The [canonical setup guide](./docs/SELF-HOSTING.md) covers prerequisites, first startup, networking, and safe upgrades. The [production runbook](./docs/PRODUCTION.md) is the agent-focused operator reference for verify, upgrade, rotate, and troubleshoot.
 

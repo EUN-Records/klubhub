@@ -11,8 +11,9 @@ on:
     paths:
       - 'apps/site/**'
       - 'scripts/install.sh'
-      # The browser-only demo at /demo/ is built from the app (docs/DEMO.md).
+      # The browser-only demos at /demo/ and /demo/promoter/ are built from the apps (docs/DEMO.md).
       - 'apps/dj/**'
+      - 'apps/promoter/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'libs/ui/**'
@@ -22,6 +23,7 @@ on:
       - 'apps/site/**'
       - 'scripts/install.sh'
       - 'apps/dj/**'
+      - 'apps/promoter/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'libs/ui/**'
@@ -33,9 +35,9 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  # Browser-only demo of the app (NUXT_DEMO=1 static SPA, docs/DEMO.md),
-  # published at https://klubhub.io/demo/. Needs no secrets, so PR runs
-  # build it too.
+  # Browser-only demos of KlubHub DJ and Promoter (NUXT_DEMO=1 static SPAs,
+  # docs/DEMO.md), published at https://klubhub.io/demo/ and /demo/promoter/.
+  # They need no secrets, so PR runs build them too.
   demo:
     runs-on: ubuntu-latest
     steps:
@@ -64,8 +66,13 @@ jobs:
           NUXT_PUBLIC_API_BASE: http://api:8080
       - name: Test demo backend
         run: pnpm --filter @dev/dj exec vitest run tests/demo-backend.test.ts tests/demo-fetch.test.ts tests/finance-mocks.test.ts
+      - name: Test Promoter demo backend
+        run: pnpm --filter @dev/promoter exec vitest run app/demo
       - name: Build demo
         run: node apps/dj/scripts/build-demo.mjs
+      # Goes inside dist/demo, which the DJ build above replaces.
+      - name: Build Promoter demo
+        run: node apps/promoter/scripts/build-demo.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: demo
@@ -137,7 +144,7 @@ jobs:
           name: demo
           path: dist/site/demo
       - name: Check demo placement
-        run: test -f dist/site/demo/index.html && test -f dist/site/demo/finance/index.html
+        run: test -f dist/site/demo/index.html && test -f dist/site/demo/finance/index.html && test -f dist/site/demo/promoter/events/index.html
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
