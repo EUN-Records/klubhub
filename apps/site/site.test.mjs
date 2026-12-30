@@ -100,7 +100,7 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   for (const feature of [
     'Tracklist artwork', 'Social scheduling', 'Press kits',
     'Gig tracking', 'Rider templates', 'Booking outreach', 'Invoices and agreements', 'E-invoices',
-    'Expenses and receipts', 'Resident Advisor import',
+    'Expenses and receipts', 'Resident Advisor import', 'Release planner',
   ]) {
     assert.ok(html.includes(feature), feature);
   }
@@ -112,7 +112,7 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   // The business model is stated: own data and legal duties are free.
   assert.match(html, /your own data, and anything the law asks of you[^.]*is free/);
   // Shipped features are not listed as still to come.
-  assert.doesNotMatch(html, /Rider templates, release planning/);
+  assert.doesNotMatch(html, /Rider templates, release planning|ships in the next release/);
   // Only tracklist sources the parser really reads are claimed.
   assert.doesNotMatch(html, /1001/);
   assert.match(html, /Rekordbox history export/);
