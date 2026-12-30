@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The app container runs as uid 1000, and Compose mounts secret files with their
 # host owner and mode. On Linux it can't read a 0600 file of another user, such
-# as root. These are 0644 inside a 0700 directory, so no other host user can
-# reach them.
+# as root. There, these are 0644 inside a 0700 directory, so no other host user
+# can reach them.
+APP_UID = 1000
 APP_SECRETS = ("postgres_password", "token_encryption_key", "ical_secret",
                "s3_access_key", "s3_secret_key")
 
@@ -60,10 +61,14 @@ def publish(path, value):
 
 def let_app_read(secret_dir):
     """Returns whether a file had to be changed."""
+    # Only where the app can't start otherwise: setup up to v1.5.0 refuses these
+    # modes, so changing them everywhere would break ./klubhub rollback.
+    if sys.platform != "linux":
+        return False
     changed = False
     for name in APP_SECRETS:
         path = secret_dir / name
-        if path.exists() and stat.S_IMODE(path.stat().st_mode) != 0o644:
+        if path.exists() and path.stat().st_uid != APP_UID and stat.S_IMODE(path.stat().st_mode) != 0o644:
             path.chmod(0o644)
             changed = True
     return changed
