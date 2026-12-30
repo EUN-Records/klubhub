@@ -49,6 +49,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - SECURITY.md said that deleting an organisation also makes its older backups
   unreadable. It doesn't: they hold the key.
+- Installer: on x86 machines, DJ `v1.3.1` and later now run natively as
+  `linux/amd64` instead of through arm64 emulation. Older arm64-only tags
+  still use emulation (`--emulate-arm64`).
 - E-invoices work on ARM servers. The Compose files forced the x86 build of the
   e-invoice service, which can't start there without emulation.
 - Tracklists: finding a cover no longer crashes the app when a Spotify or

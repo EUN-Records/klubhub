@@ -417,18 +417,6 @@ preflight() {
   docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required (the 'docker compose' command). Update Docker."
   DOCKER_ARCH="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo unknown)"
   ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) ($DOCKER_ARCH), Compose $(docker compose version --short 2>/dev/null)"
-
-  if [[ "$DJ" == 1 && "$DOCKER_ARCH" != arm64 && "$DOCKER_ARCH" != aarch64 ]]; then
-    if docker run --rm --platform linux/arm64 alpine:3.20 true >/dev/null 2>&1; then
-      warn "KlubHub DJ images are arm64-only; this $DOCKER_ARCH machine runs them through emulation (slower)."
-    elif [[ "$EMULATE" == 1 ]] || confirm "KlubHub DJ images are arm64-only and this $DOCKER_ARCH machine can't run them yet. Enable arm64 emulation (QEMU; runs one privileged container)?" n; then
-      docker run --privileged --rm tonistiigi/binfmt --install arm64 >/dev/null
-      docker run --rm --platform linux/arm64 alpine:3.20 true >/dev/null 2>&1 || die "arm64 emulation could not be enabled."
-      ok "arm64 emulation enabled"
-    else
-      die "KlubHub DJ needs an arm64 machine (Apple Silicon, Raspberry Pi 5, Graviton/Ampere servers) or --emulate-arm64. Promoter runs anywhere: re-run with --promoter."
-    fi
-  fi
 }
 
 port_busy() { # port
@@ -485,6 +473,12 @@ image_exists() { # repo, tag
     -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json" \
     "https://ghcr.io/v2/eun-records/$1/manifests/$2"
 }
+image_has_amd64() { # repo, tag — true when the tag's image index lists linux/amd64
+  local token; token="$(registry_token "$1")"; [[ -n "$token" ]] || return 1
+  curl -fsS -H "Authorization: Bearer $token" \
+    -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json" \
+    "https://ghcr.io/v2/eun-records/$1/manifests/$2" 2>/dev/null | grep -q '"architecture": *"amd64"'
+}
 image_tags() { # repo — every published tag, one per line
   local token; token="$(registry_token "$1")"; [[ -n "$token" ]] || return 1
   curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/eun-records/$1/tags/list?n=10000" 2>/dev/null \
@@ -515,9 +509,29 @@ resolve_tag() { # var, image repo, flag name
 }
 
 # --------------------------------------------------------------------- DJ ----
+dj_platform() { # x86: run DJ natively when its image has amd64 (v1.3.1+), else through arm64 emulation
+  [[ "$DOCKER_ARCH" == amd64 || "$DOCKER_ARCH" == x86_64 ]] || return 0
+  if image_has_amd64 klubhub-dj-api "$DJ_TAG"; then
+    env_file_merge "$DIR/.local/dj.env" "APP_PLATFORM=linux/amd64"
+    ok "DJ $DJ_TAG runs natively on $DOCKER_ARCH"
+    return
+  fi
+  env_file_merge "$DIR/.local/dj.env" "APP_PLATFORM=linux/arm64"
+  if docker run --rm --platform linux/arm64 alpine:3.20 true >/dev/null 2>&1; then
+    warn "KlubHub DJ $DJ_TAG is arm64-only; this $DOCKER_ARCH machine runs it through emulation (slower)."
+  elif [[ "$EMULATE" == 1 ]] || confirm "KlubHub DJ $DJ_TAG is arm64-only and this $DOCKER_ARCH machine can't run it yet. Enable arm64 emulation (QEMU; runs one privileged container)?" n; then
+    docker run --privileged --rm tonistiigi/binfmt --install arm64 >/dev/null
+    docker run --rm --platform linux/arm64 alpine:3.20 true >/dev/null 2>&1 || die "arm64 emulation could not be enabled."
+    ok "arm64 emulation enabled"
+  else
+    die "KlubHub DJ $DJ_TAG is arm64-only. Use v1.3.1 or later (built for amd64 too), or --emulate-arm64."
+  fi
+}
+
 install_dj() {
   step "KlubHub DJ"
   resolve_tag DJ_TAG klubhub-dj-api --dj-tag
+  dj_platform
   check_ports "$DJ_PROJECT" "UI/API $DJ_PORT" "storage $S3_PORT_V"
   (cd "$DIR" && COMPOSE_PROJECT_NAME="$DJ_PROJECT" IMAGE_TAG="$DJ_TAG" with_env "$DIR/.local/dj.env" bash scripts/setup.sh prod) \
     || die "DJ setup failed (see above). Re-running is safe."

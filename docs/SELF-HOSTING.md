@@ -40,7 +40,7 @@ curl -fsSL …/install.sh | bash -s -- --both --yes \
 | `--no-ra-import`, `--log-level LEVEL` | RA import on, `info` | Feature and logging switches |
 | `--dj-env KEY=VALUE`, `--promoter-env KEY=VALUE` | — | Any other Compose variable (repeatable), e.g. `SPOTIFY_CLIENT_ID=…` |
 | `--org-name`, `--slug`, `--owner-email`, `--owner-name`, `--timezone`, `--currency` | ask | Promoter organisation and first owner |
-| `--emulate-arm64` | off | Run the arm64-only DJ image on x86 through QEMU (slow) |
+| `--emulate-arm64` | off | On x86, run an arm64-only DJ tag (`v1.2.0` and earlier) through QEMU (slow); `v1.3.1` and later run natively |
 | `-y`, `--yes` | off | Accept defaults, never prompt |
 
 Every option can also be given as `KLUBHUB_<OPTION>` in the environment. Settings are saved privately in `~/klubhub/.local/` and reused on every re-run. Afterwards use `~/klubhub/klubhub`:
@@ -58,7 +58,7 @@ Every option can also be given as `KLUBHUB_<OPTION>` in the environment. Setting
 ~/klubhub/klubhub backup-info       # what to back up
 ```
 
-KlubHub DJ tags up to `v1.2.0` are arm64-only; `v1.3.1` and later also ship `linux/amd64` (see System requirements). On x86 the installer still runs the DJ image through arm64 emulation, or suggests Promoter only. The rest of this guide explains each step for manual setups and operations.
+KlubHub DJ tags up to `v1.2.0` are arm64-only; `v1.3.1` and later also ship `linux/amd64` (see System requirements). On x86 the installer runs `v1.3.1` and later natively (it sets `APP_PLATFORM=linux/amd64`) and uses arm64 emulation only for older tags. The rest of this guide explains each step for manual setups and operations.
 
 ## System requirements
 
