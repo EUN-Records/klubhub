@@ -133,10 +133,8 @@ func (s *Service) Upload(ctx context.Context, filename string, body []byte, size
 
 	// Start artwork fetching as a fire-and-forget goroutine
 	if s.artwork != nil {
-		go func() {
-			// Use background context to avoid cancellation from the request context
-			s.artwork.FetchAll(context.Background(), tracks)
-		}()
+		// Outlives the request, but keeps its tenant (ADR 0008).
+		go s.artwork.FetchAll(context.WithoutCancel(ctx), tracks)
 	}
 
 	return &tl, tracks, warnings, nil
