@@ -21,8 +21,9 @@ export interface Contact {
   source: ContactSource
   consent_basis: ConsentBasis
   consent_recorded_at: string
+  // Only in the answer to a create or update, never in the list.
   consent_ip?: string
-  consent_form_text: string
+  consent_form_text?: string
   double_opt_in_confirmed_at?: string | null
   created_at: string
   updated_at: string
@@ -52,6 +53,7 @@ export interface Counts {
 export interface Page {
   contacts: Contact[]
   counts: Counts
+  has_more: boolean
 }
 
 export interface ImportRow {

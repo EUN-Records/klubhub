@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -109,7 +110,8 @@ func respond(w http.ResponseWriter, status int, v any, err error) {
 
 func (h *Handler) listContacts(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	page, err := h.svc.ListContacts(r.Context(), ContactFilter{Status: q.Get("status"), Source: q.Get("source"), Q: q.Get("q")})
+	offset, _ := strconv.Atoi(q.Get("offset")) // anything but a number starts at the first page
+	page, err := h.svc.ListContacts(r.Context(), ContactFilter{Status: q.Get("status"), Source: q.Get("source"), Q: q.Get("q"), Offset: offset})
 	respond(w, http.StatusOK, page, err)
 }
 

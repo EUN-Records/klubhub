@@ -22,6 +22,8 @@
 # Requires: docker compose stack running (db healthy, storage healthy);
 # aws CLI on PATH; the `garage` binary is NOT required (we hit S3 only).
 set -euo pipefail
+# The archive holds contacts, invoices and account tokens: owner-only.
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"

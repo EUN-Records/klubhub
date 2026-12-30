@@ -10,7 +10,7 @@ import { fold } from '~/utils/guests'
 useHead({ title: 'Audience' })
 
 const store = useAudienceStore()
-const { contacts, counts, segments, loading, error } = storeToRefs(store)
+const { contacts, counts, segments, hasMore, loading, error } = storeToRefs(store)
 
 const statusTab = ref<ContactStatus | ''>('')
 const sourceFilter = ref<ContactSource | ''>('')
@@ -248,6 +248,10 @@ async function removeSegment(id: string, name: string) {
             </span>
           </li>
         </ul>
+        <div v-if="hasMore" style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;">
+          <button type="button" class="btn-hud btn-hud-ghost btn-hud-sm" style="min-height:44px;" data-testid="audience-more" :disabled="loading" @click="store.loadMore()">LOAD MORE</button>
+          <span class="data-frag" style="font-size:11px;">{{ contacts.length }} loaded. The search looks through these only.</span>
+        </div>
       </section>
     </div>
 

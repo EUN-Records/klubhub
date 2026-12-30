@@ -448,6 +448,8 @@ func (h *Handler) handleRetryPost(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.RetryPost(r.Context(), id); err != nil {
 		if errors.Is(err, ErrNotFound) {
 			h.writeError(w, http.StatusNotFound, err.Error())
+		} else if errors.Is(err, ErrEditBlocked) {
+			h.writeError(w, http.StatusConflict, "only a failed post can be retried")
 		} else {
 			h.writeError(w, http.StatusInternalServerError, SanitizeTransportError(err.Error()))
 		}
