@@ -162,6 +162,12 @@ Old `klubhub-dj` Compose project (pre-rename, pre-supervisor) volumes require ex
 
 The published host port is `127.0.0.1:8080` by default. Production deployments expose this through a reverse proxy on the host.
 
+The app has no login of its own, so the proxy must ask for one. Create the user first (`htpasswd` is in the package `apache2-utils`); it prompts for a password:
+
+```bash
+sudo htpasswd -c /etc/nginx/klubhub.htpasswd YOUR_NAME
+```
+
 ```nginx
 # /etc/nginx/sites-available/klubhub.conf
 server {
@@ -171,14 +177,25 @@ server {
     ssl_certificate     /etc/letsencrypt/live/dj.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/dj.example.com/privkey.pem;
 
+    # KlubHub DJ has no login: without these two lines anyone can open it.
+    auth_basic           "KlubHub";
+    auth_basic_user_file /etc/nginx/klubhub.htpasswd;
+
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_http_version 1.1;
+
     # App + UI share this upstream.
     location / {
         proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_http_version 1.1;
+    }
+
+    # Calendar apps cannot log in. The app checks the secret in the feed's link.
+    location = /api/v1/gigs/calendar.ics {
+        auth_basic off;
+        proxy_pass http://127.0.0.1:8080;
     }
 
     # S3 presigned URLs point browsers at a separate, browser-reachable URL.
@@ -209,6 +226,7 @@ bash scripts/restore.sh --help
 
 Rules:
 
+- Backups are readable only by the user who made them. Archives from v1.5.1 and earlier are readable by every user on the server: run `chmod 600 /var/backups/klubhub/*` once.
 - **Restore is destructive.** It drops and recreates the database. Run restore drills against disposable volumes with non-colliding host ports — never against the production database.
 - The archive contains a database dump and stored objects. It is **not** complete without the matching `.local/prod/` private state. Back up both, separately, securely.
 - Restore does not guarantee the original database survives; it creates a new database from the archive. Document the actual outcome.

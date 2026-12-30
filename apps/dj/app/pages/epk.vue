@@ -227,7 +227,8 @@ const activeLinks = computed(() =>
     .filter(([key, url]) => !!url && (raImportEnabled || key !== RA_LINK_KEY))
     .map(([key, url]) => ({
       key,
-      url,
+      // Never a javascript: link; one saved without https:// works too.
+      url: /^https?:\/\//i.test(url) ? url : `https://${url}`,
       label: url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
     })),
 )

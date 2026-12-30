@@ -295,6 +295,16 @@ func TestSocialHandler_RetryPost_Returns404WhenNotFound(t *testing.T) {
 	}
 }
 
+func TestSocialHandler_RetryPost_Returns409WhenNotFailed(t *testing.T) {
+	mock := newHandlerMock()
+	mock.retryErr = social.ErrEditBlocked
+	w := httptest.NewRecorder()
+	newTestRouter(mock).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/social/posts/"+uuid.New().String()+"/retry", nil))
+	if w.Code != http.StatusConflict {
+		t.Errorf("expected 409, got %d", w.Code)
+	}
+}
+
 // TestSocialHandler_UploadPostImage_Returns422ForImageExceeding8MB verifies image size rejection.
 func TestSocialHandler_UploadPostImage_Returns422ForImageExceeding8MB(t *testing.T) {
 	mock := newHandlerMock()

@@ -37,6 +37,25 @@ describe('useAudienceStore', () => {
     expect(params.get('q')).toBe('nadia')
   })
 
+  it('loads the next page, and a reload keeps what was loaded', async () => {
+    const row = (id: string) => ({ id, name: id, status: 'active', source: 'csv' })
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('/segments')) return Promise.resolve([])
+      const second = url.includes('offset=2')
+      return Promise.resolve({ ...page, contacts: second ? [row('b'), row('c')] : [row('a'), row('b')], has_more: !second })
+    })
+    const s = useAudienceStore()
+    await s.load()
+    expect(s.hasMore).toBe(true)
+    await s.loadMore()
+    expect(s.contacts.map(c => c.id)).toEqual(['a', 'b', 'c'])
+    expect(s.hasMore).toBe(false)
+    await s.load()
+    expect(s.contacts).toHaveLength(3)
+    await s.load({ status: 'active' })
+    expect(s.contacts).toHaveLength(2)
+  })
+
   it('creates a contact and bumps counts by its own status, not a stale copy', async () => {
     fetchMock.mockResolvedValue({ id: 'c2', name: 'Lars', status: 'active', source: 'rsvp' })
     const s = useAudienceStore()

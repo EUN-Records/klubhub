@@ -3,9 +3,11 @@ package social_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
@@ -307,5 +309,22 @@ func TestSocialRepository_ResetPostForRetry(t *testing.T) {
 	}
 	if updated.NextRetryAt == nil {
 		t.Error("expected next_retry_at to be set")
+	}
+
+	for _, status := range []social.PostStatus{
+		social.PostStatusPublished, social.PostStatusPublishing, social.PostStatusScheduled, social.PostStatusDraft,
+	} {
+		if err := repo.UpdatePostStatus(context.Background(), post.ID, status, ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.ResetPostForRetry(context.Background(), post.ID); !errors.Is(err, social.ErrEditBlocked) {
+			t.Errorf("retry of a %s post = %v, want ErrEditBlocked", status, err)
+		}
+		if got, _ := repo.GetPost(context.Background(), post.ID); got == nil || got.Status != status {
+			t.Errorf("retry changed a %s post: %+v", status, got)
+		}
+	}
+	if err := repo.ResetPostForRetry(context.Background(), uuid.New()); !errors.Is(err, social.ErrNotFound) {
+		t.Errorf("retry of an unknown post = %v, want ErrNotFound", err)
 	}
 }
