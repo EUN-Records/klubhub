@@ -135,7 +135,7 @@ Requirements for full platform delivery across all 9 areas (infra + 7 modules + 
 
 ### Release Planner (REL)
 
-- [ ] **REL-01**: User can create, edit, and delete release entries with: title, artists (comma-separated), label, distributor, release date, format (digital/vinyl/both), notes (the app creates releases; editing and deleting exist in the API only)
+- [x] **REL-01**: User can create, edit, and delete release entries with: title, artists (comma-separated), label, distributor, release date, format (digital/vinyl/both), notes
 - [x] **REL-02**: Release status workflow: `demo_sent` → `accepted` → `mastering` → `artwork` → `promo` → `released`
 - [x] **REL-03**: User can track multiple named deadlines per release with due date and completion status
 - [x] **REL-04**: User can enter platform links per release (Beatport, Bandcamp, Spotify, SoundCloud — manual entry)
@@ -277,7 +277,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INT-01 | Phase 4.8: Bandsintown Sync (optional) | Pending |
 | FIN-01 to FIN-09 | Phase 5: Finance Tracker | Complete (v1.1.0, v1.2.0) |
 | FIN-10 | Phase 5: Finance Tracker | Complete — an exclusion, satisfied by not computing tax/VAT |
-| REL-01 to REL-07 | Phase 6: Release Planner | Complete (v1.4.0), except editing and deleting a release in the app (REL-01) |
+| REL-01 to REL-07 | Phase 6: Release Planner | Complete (v1.4.0; editing and deleting in the app: #159, unreleased) |
 | TOUR-01 to TOUR-07 | Phase 7: Tour Manager | Pending |
 | DASH-01 to DASH-10 | Phase 8: Unified Dashboard | Pending |
 | PROD-01 to PROD-14 | Phase 9: Production Hardening | Pending |
