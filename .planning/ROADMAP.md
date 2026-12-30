@@ -27,7 +27,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4.10: Availability & Outreach** - INSERTED — Two-sided booking outreach on a shared extracted email platform: DJ availability slots matched to promoter contacts with EPK-attached requests (DJ app), event open slots matched to talent contacts with offer emails (promoter app). Shipped 2026-10-21 (5/5 plans); merged to `main` via PR #49 on 2026-10-23.
 - [x] **Phase 5: Finance Tracker** - Income & expense ledger, multi-currency summaries, gig-linked auto-income, in-app FIN-04/05 reconciliation prompts, plus invoices/payments, versioned PDFs, event agreements and explicit email sends
 - [ ] **Phase 5.5: US Invoicing & Tax Compliance** - INSERTED — US-compatible e-invoicing (UBL) and payee tax forms: W-9, 1099-NEC, W-8BEN withholding, 1042-S; scope in `.claude/plans/e-invoicing.plan.md` §7
-- [ ] **Phase 6: Release Planner** - Release CRUD with status workflow, deadline tracking, promo checklist with customizable default template
+- [x] **Phase 6: Release Planner** - Releases with status workflow, deadline tracking, platform links, promo checklist with customizable default template, timeline (REL-01..07; shipped in v1.4.0; editing and deleting a release in the app is still open)
 - [ ] **Phase 7: Tour Manager** - Named tour groups of linked gigs, per-stop logistics, tour budget aggregate (OSS; collaboration is SaaS v2)
 - [ ] **Phase 8: Unified Dashboard** - Aggregated view of all modules: upcoming gigs, scheduled posts, recent tracklists, finance summary, release deadlines, career analytics
 - [x] **Phase 9: Production Hardening** - Documentation, security audit, CI/CD, testing, release engineering for v1.0.0 open-source release
@@ -264,8 +264,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Goal**: Users can plan and track music releases with status workflows, deadlines, and customizable promo checklists
 **Depends on**: Phase 0
 **Requirements**: REL-01 through REL-07
-**Status**: Not started
-**Plans**: TBD
+**Status**: Complete — v1.4.0 (2026-12-22). `/releases` pages, `/api/v1/releases/*`, migrations 036–039. Open: the app can't edit or delete a release yet (REL-01); the API can.
+**Plans**: 5/5 — `06-01-PLAN.md` … `06-05-PLAN.md`
 
 ### Phase 7: Tour Manager
 
@@ -322,7 +322,7 @@ Phases execute in numeric order: 0 → 0.5 → 1 → 1.5 → 1.5.5 → 2 → 3 �
 | 4.10. Availability & Outreach (INSERTED) | 5/5 | ✅ Complete | 2026-10-21 |
 | 5. Finance Tracker               | v1.1.0 invoicing + earnings ledger + v1.2.0 e-invoicing, archive, receipts | ✅ Complete  | 2026-10-03 |
 | 5.5. US Invoicing & Tax Compliance | 0/TBD          | Future       | —          |
-| 6. Release Planner               | 0/TBD          | Future       | —          |
+| 6. Release Planner               | 5/5            | ✅ Complete  | 2026-12-22 |
 | 7. Tour Manager                  | 0/TBD          | Future       | —          |
 | 8. Unified Dashboard             | 0/TBD          | Future       | —          |
 | 9. Production Hardening          | —              | ✅ Complete  | 2026-09-16 |

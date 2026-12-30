@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 6-release-planner
+current_phase: 7-tour-manager
 current_plan: not started
-status: ready_to_plan_phase_6
-last_updated: "2026-11-24T12:00:00Z"
+status: ready_to_plan_phase_7
+last_updated: "2026-12-30T12:00:00Z"
 progress:
   total_phases: 18
-  completed_phases: 13
-  total_plans: 47
-  completed_plans: 47
+  completed_phases: 14
+  total_plans: 52
+  completed_plans: 52
 ---
 
 # Session State
@@ -22,11 +22,11 @@ See: .planning/PROJECT.md
 ## Position
 
 **Milestone:** v1.0 milestone
-**Current phase:** 6-release-planner (not started)
+**Current phase:** 7-tour-manager (not started)
 **Current plan:** not started
-**Completed phases:** 00, 0.5 (Garage S3), 01, 1.5, 1.5.5 (Kinetic HUD), 02, 03, 04 (Gig Tracker), 4.5 (Rider Templates), 4.9 (RA Integration), 04.10 (Availability & Outreach, 2-sided), 05 (Finance Tracker), 09 (Production Hardening)
-**Not started / deferred:** 4.8 (Spotify, documented for later), 5.5 (US invoicing, documented for later), 6, 7, 8
-**Status:** **Phase 04.10 (Availability & Outreach) shipped 2026-10-21, merged to `main` via PR #49 on 2026-10-23** — both sides (DJ app + promoter app), 5/5 plans, 58 new tests, chromium e2e green. **Outreach sending is now GATED (2026-10-23, commit 56c7a52):** booking requests/offers are cold B2B outreach and hosted Plunk's ToS §5 prohibits that outright, so both send paths fail closed behind `OUTREACH_PROVIDER_PERMITS_OUTREACH=true`. Outreach reads and finance email are unaffected. An operator must attest a permitted provider (self-hosted Plunk, or a provider allowing opted-out B2B) — see `docs/OUTREACH-PROVIDER.md`. Also shipped earlier: Phase 5 (Finance Tracker, PR #34/#35, 2026-09-28), Phase 4.5 (Rider Templates, v1.2.0, 2026-10-03), Phase 4 (Gig Tracker, PR #17/#18). Next: Phase 6 (Release Planner) — needs `/gsd:discuss-phase 6` then `/gsd:plan-phase 6`; no phase directory yet.
+**Completed phases:** 00, 0.5 (Garage S3), 01, 1.5, 1.5.5 (Kinetic HUD), 02, 03, 04 (Gig Tracker), 4.5 (Rider Templates), 4.9 (RA Integration), 04.10 (Availability & Outreach, 2-sided), 05 (Finance Tracker), 06 (Release Planner), 09 (Production Hardening)
+**Not started / deferred:** 4.8 (Spotify, documented for later), 5.5 (US invoicing, documented for later), 7, 8
+**Status:** **Phase 6 (Release Planner) shipped in v1.4.0 (2026-12-22)**, 5/5 plans; still open: editing and deleting a release in the app (REL-01, API only today). **Phase 04.10 (Availability & Outreach) shipped 2026-10-21, merged to `main` via PR #49 on 2026-10-23** — both sides (DJ app + promoter app), 5/5 plans, 58 new tests, chromium e2e green. **Outreach sending is now GATED (2026-10-23, commit 56c7a52):** booking requests/offers are cold B2B outreach and hosted Plunk's ToS §5 prohibits that outright, so both send paths fail closed behind `OUTREACH_PROVIDER_PERMITS_OUTREACH=true`. Outreach reads and finance email are unaffected. An operator must attest a permitted provider (self-hosted Plunk, or a provider allowing opted-out B2B) — see `docs/OUTREACH-PROVIDER.md`. Also shipped earlier: Phase 5 (Finance Tracker, PR #34/#35, 2026-09-28), Phase 4.5 (Rider Templates, v1.2.0, 2026-10-03), Phase 4 (Gig Tracker, PR #17/#18). Next: Phase 7 (Tour Manager) — needs `/gsd:discuss-phase 7` then `/gsd:plan-phase 7`; no phase directory yet.
 
 **KlubHub Promoter (tracked outside GSD, in `.claude/plans/`):** P0–P2 done; P3.1 Audience CRM done (PR #33, 2026-09-28); P3.2–P3.5 (email platform, campaigns, social assets, attribution) not started — see `.claude/plans/promoter-p3-audience-promotion.plan.md`. 04.10 also delivered the front half of promoter P4 (Offers).
 
@@ -190,7 +190,7 @@ A full pixel-perfect UI migration was performed against the `ui_kits/dj-app/inde
 
 ---
 
-_Phase: 6-release-planner_
+_Phase: 7-tour-manager_
 _Status: NOT STARTED — discuss/plan next_
 
 ## Mock vs Backend Implementation Audit
