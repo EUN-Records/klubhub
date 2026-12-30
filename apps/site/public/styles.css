@@ -55,8 +55,7 @@ h3 { font-size: var(--t-h3); }
 .dj-intro h3 { font-size: var(--t-h2); margin: var(--s4) 0 var(--s3); }
 .dj-intro p { margin-bottom: var(--s3); }
 .muted { color: var(--color-on-surface-variant); font-size: var(--t-small); }
-.dj-intro .button { margin: var(--s1) 0 var(--s2); }
-.dj-intro .button + .button { margin-left: var(--s2); }
+.dj-intro .button { margin: var(--s1) var(--s2) var(--s2) 0; }
 .text-link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--t-small); text-decoration: underline; text-underline-offset: 5px; }
 .dj-intro .text-link { display: flex; }
 .features { margin: 0; padding: 0; border-left: var(--line); }
@@ -126,7 +125,6 @@ dd { margin: var(--s1) 0 0 var(--s6); color: var(--color-on-surface-variant); fo
   .actions .text-link { align-self: flex-start; }
   .dj-intro { padding: 22px 20px; }
   .dj-intro .button { display: flex; width: 100%; justify-content: space-between; margin: 10px 0 0; }
-  .dj-intro .button + .button { margin-left: 0; }
   .dj-intro .demo-note { margin-top: 14px; }
   .features div { padding: var(--s3) 20px; }
   dt { gap: var(--s2); }
