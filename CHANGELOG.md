@@ -29,6 +29,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
   count stays in view while scrolling, and the screen stays on where the phone
   allows it.
 
+- Promoter: EMERGENCY ERASE on every event lets an owner erase its guest data at
+  any time, even during the night. It also revokes every door phone and signs
+  everyone out ([guide](docs/DOOR.md#emergency-erase)).
 - Installer: `./klubhub set promoter PROMOTER_BACKUP_GUESTS=false` keeps guest
   lists, tickets and check-ins out of backups, so an erased name can't come
   back from one. Restoring such a backup loses those lists

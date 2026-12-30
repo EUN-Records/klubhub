@@ -1266,14 +1266,26 @@ export function setRetention(b: { retention_days?: unknown, confirm_purge?: unkn
 }
 
 /** ERASE NOW: typed title (normalised like the server), ended event, recent sign-in (mock: 15 min since this browser's mock login). */
-export function purgeNow(eventId: string, b: { confirm?: string }, authAt: number) {
+export function purgeNow(eventId: string, b: { confirm?: string }, authAt: number, unended = false) {
   const e = findEvent(eventId)
   if (Date.now() - authAt > STEP_UP_MS) throw guestErr(403, { error: 'reauthentication_required' })
   if (!confirmMatches(b?.confirm ?? '', e.title)) throw invalidField('confirm', 'type the event title')
-  if (Date.parse(e.ends_at) > Date.now()) throw guestErr(409, { error: 'event_not_ended' })
+  if (!unended && Date.parse(e.ends_at) > Date.now()) throw guestErr(409, { error: 'event_not_ended' })
   assertNotPurged(e.id)
   const p = purge(e.id, 'manual')
   return { purged_at: p.purged_at, counts: p.counts }
+}
+
+/**
+ * The API revokes every door phone and session of the organisation. The mock
+ * is shared by parallel e2e runs, so it only cuts off this event's phones.
+ */
+export function emergencyErase(eventId: string, b: { confirm?: string }, authAt: number) {
+  const r = purgeNow(eventId, b, authAt, true)
+  const phones = new Set(doorDevices.filter(d => d.event_id === eventId).map(d => d.id))
+  for (const s of doorSessions.values()) if (s.event_id === eventId) phones.add(s.device_id)
+  phones.forEach(revokeDoorDevice)
+  return r
 }
 
 // Klubnacht 01: a few door check-ins, then erased by the schedule 30 days after it ended.

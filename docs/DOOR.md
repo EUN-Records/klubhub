@@ -80,6 +80,33 @@ the list when the door is open after the PIN window has ended, unless door
 actions are still waiting to be sent. So choose a PIN end time soon after the
 party.
 
+## Emergency erase
+
+If the guest list is at risk, for example because a laptop or door phone was
+lost or stolen, an **owner** can press **EMERGENCY ERASE** at the top of the event.
+It works before, during and after the event, also from a phone. It needs a
+sign-in from the last 15 minutes and the typed event title, and then:
+
+- erases this event's guest data: names, contacts, notes, ticket holders and PINs;
+- revokes every door phone and unused setup code, for all events;
+- signs everyone out, the owner too.
+
+This can't be undone, and the door can't open again for this event. Afterwards,
+sign in again, change passwords that may be known, and add the phones for other
+events with new codes.
+
+It does **not** reach:
+
+- a door phone that is offline: it erases its list the next time it is online
+  with the door open;
+- a browser page that is already open: it shows its names until it is reloaded or closed;
+- exported files, and [backups](./OPERATIONS.md#keep-guest-names-out-of-backups) made before;
+- the guest lists of your other events, the audience and the ban list.
+
+Practise it once on a test event, so it is not new when you need it. Ask a lawyer
+beforehand when you may use it: erasing data that authorities have asked for can
+be an offence.
+
 ## Who added or revoked a phone
 
 The audit log (table `audit_log`) records who made or cancelled a setup code,

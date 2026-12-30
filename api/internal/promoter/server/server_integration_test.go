@@ -141,6 +141,7 @@ func TestEveryRouteHasAPolicyDecision(t *testing.T) {
 		{Method: http.MethodGet, Pattern: "/api/v1/org/retention/preview", Action: "org.read"},
 		{Method: http.MethodPut, Pattern: "/api/v1/org/retention", Action: "org.update"},
 		{Method: http.MethodPost, Pattern: "/api/v1/events/{eventID}/purge", Action: "event.purge"},
+		{Method: http.MethodPost, Pattern: "/api/v1/events/{eventID}/emergency-erase", Action: "event.emergency_erase"},
 		{Method: http.MethodGet, Pattern: "/api/v1/events/{eventID}/privacy", Action: "event.read"},
 		// P2.6 sealed tier and ban list.
 		{Method: http.MethodGet, Pattern: "/api/v1/keys/me", Action: "account.self"},

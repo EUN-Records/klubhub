@@ -144,22 +144,25 @@ export function signInAgainRoute(next: string, why: StepUpWhy) {
   return { path: '/login', query: { next, why } }
 }
 
-/** The login page's line when it was opened to confirm an erase. */
+/** The login page's line when it was opened to confirm an erase, or after an emergency erase. */
 export function stepUpLoginText(why: unknown): string {
   if (why === 'erase') return 'Confirm it\'s you to erase guest data.'
+  if (why === 'erased') return 'Guest data erased. Every door phone is revoked and everyone is signed out.'
   if (why === 'retention') return 'Confirm it\'s you to change how long guest data is kept.'
   if (why === 'sealed') return 'Confirm it\'s you to manage the encryption keys.'
   return ''
 }
 
 /** Plain-language copy for ERASE NOW refusals. */
-export function purgeErrorText(err: { error: string, field?: string }): string {
+export function purgeErrorText(err: { error: string, field?: string }, emergency = false): string {
   if (isStepUp(err.error)) return 'For safety, erasing needs a recent sign-in (in the last 15 minutes). Sign in again and you\'ll come straight back here.'
   switch (err.error) {
     case 'event_not_ended': return 'This event has not ended yet. Guest data can only be erased after the night.'
     case 'event_purged': return 'Guest names and contacts for this event were already erased.'
     case 'invalid': case 'confirm_mismatch': return 'The title you typed does not match the event title.'
-    case 'forbidden': case 'no_role_grant': return 'Only owners and admins can erase guest data.'
+    case 'forbidden': case 'no_role_grant': return emergency ? 'Only owners can use emergency erase.' : 'Only owners and admins can erase guest data.'
+    // Signed out while erasing: an earlier try whose answer got lost may have worked.
+    case 'unauthenticated': return 'You are signed out. If you already pressed erase, it may have worked: sign in again to check.'
     case 'not_found': return 'This event no longer exists.'
     default: return 'Could not erase. Check your connection and try again.'
   }

@@ -23,6 +23,7 @@ export const useSessionStore = defineStore('session', () => {
 
   /** UI hints only; the API enforces the same rules through OPA. */
   const canManageOrg = computed(() => !!me.value?.roles.some(r => r === 'owner' || r === 'admin'))
+  const isOwner = computed(() => !!me.value?.roles.includes('owner'))
   const canEditEvents = computed(() => !!me.value?.roles.some(r => EDIT_ROLES.has(r)))
 
   async function fetchMe(): Promise<Me | null> {
@@ -78,5 +79,5 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  return { me, loaded, isAuthenticated, needsMfa, canEditEvents, canManageOrg, fetchMe, login, logout, completeSetup, enrollTotp, confirmTotp }
+  return { me, loaded, isAuthenticated, needsMfa, canEditEvents, canManageOrg, isOwner, fetchMe, login, logout, completeSetup, enrollTotp, confirmTotp }
 })

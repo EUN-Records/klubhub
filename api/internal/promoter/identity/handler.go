@@ -48,6 +48,7 @@ func (h *Handler) Mount(r chi.Router, e *authz.Engine, reg *authz.Registry, onDe
 	guarded(http.MethodPost, "/api/v1/auth/totp/confirm", "account.self", "account", h.totpConfirm)
 	guarded(http.MethodPost, "/api/v1/members/invites", "member.manage", "member", h.invite)
 	guarded(http.MethodDelete, "/api/v1/members/{userID}", "member.manage", "member", h.removeMember)
+	guarded(http.MethodPost, "/api/v1/events/{eventID}/emergency-erase", "event.emergency_erase", "event", h.emergencyErase)
 	guarded(http.MethodPost, "/api/v1/door/devices", "door.device.manage", "door_device", h.registerDevice)
 	guarded(http.MethodPost, "/api/v1/door/pairings", "door.device.manage", "door_device", h.createPairing)
 	guarded(http.MethodDelete, "/api/v1/door/devices/{deviceID}", "door.device.manage", "door_device", h.revokeDevice)
@@ -76,14 +77,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func fail(w http.ResponseWriter, err error) {
 	var perr *ProfileError
 	var locked *PINLockedError
+	var inv *retention.InvalidError
 	switch {
+	case errors.As(err, &inv):
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid", "field": inv.Field, "problem": inv.Problem})
 	case errors.As(err, &locked):
 		// 429 (not 423): the lock is a rate limit on PIN guessing and lifts by
 		// itself; Retry-After (seconds) and retry_after (RFC 3339) say when.
 		secs := int(math.Ceil(locked.Wait.Seconds()))
 		w.Header().Set("Retry-After", strconv.Itoa(max(secs, 1)))
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "pin_locked", "retry_after": locked.Until.UTC().Format(time.RFC3339)})
-	case errors.Is(err, ErrMemberNotFound):
+	case errors.Is(err, ErrMemberNotFound), errors.Is(err, retention.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 	case errors.Is(err, ErrCannotRemoveSelf):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "cannot_remove_self"})

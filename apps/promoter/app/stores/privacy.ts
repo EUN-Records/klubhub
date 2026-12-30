@@ -100,5 +100,17 @@ export const usePrivacyStore = defineStore('privacy', () => {
     return { purged_at: purgedAt, counts: r?.counts }
   }
 
-  return { retention, retentionLoading, retentionError, events, eventErrors, fetchRetention, previewRetention, saveRetention, fetchEvent, purgeEvent }
+  /**
+   * EMERGENCY ERASE (owners): works before the event ends, revokes every door
+   * phone and signs everyone out, this browser too. Throws an ApiError.
+   */
+  async function emergencyErase(id: string, confirm: string): Promise<void> {
+    try {
+      await apiFetch(`/api/v1/events/${id}/emergency-erase`, { method: 'POST', body: { confirm } })
+    } catch (e) {
+      throw toApiError(e)
+    }
+  }
+
+  return { retention, retentionLoading, retentionError, events, eventErrors, fetchRetention, previewRetention, saveRetention, fetchEvent, purgeEvent, emergencyErase }
 })

@@ -12,7 +12,7 @@ import rego.v1
 known_actions := {
 	"org.read", "org.update", "org.delete",
 	"account.self", "member.read", "member.manage", "security.manage",
-	"event.read", "event.write", "event.purge", "venue.reveal",
+	"event.read", "event.write", "event.purge", "event.emergency_erase", "venue.reveal",
 	"guestlist.read", "guestlist.write",
 	"door.read", "door.checkin", "door.device.manage",
 	"audience.read", "audience.write", "audience.export",
@@ -25,7 +25,7 @@ known_actions := {
 # Role grants. `owner` is the only role with security and destructive org actions.
 role_grants := {
 	"owner": known_actions,
-	"admin": known_actions - {"org.delete", "security.manage"},
+	"admin": known_actions - {"org.delete", "security.manage", "event.emergency_erase"},
 	"booker": {
 		"account.self", "org.read", "member.read", "event.read", "event.write",
 		"guestlist.read", "guestlist.write", "door.read",
@@ -57,8 +57,10 @@ mfa_actions := {
 step_up_max_age := 900
 
 # event.purge erases an event's guest data now (P2.5 "erase now"): owners
-# and admins only, with a recent sign-in.
-step_up_actions := {"org.delete", "member.manage", "security.manage", "audience.export", "finance.approve", "event.purge"}
+# and admins only, with a recent sign-in. event.emergency_erase also works
+# before the event ends, revokes every door phone and signs everyone out:
+# owners only.
+step_up_actions := {"org.delete", "member.manage", "security.manage", "audience.export", "finance.approve", "event.purge", "event.emergency_erase"}
 
 mfa_methods := {"mfa", "otp", "totp", "hwk", "swk", "webauthn"}
 
