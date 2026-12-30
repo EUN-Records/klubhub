@@ -1,0 +1,54 @@
+name: Installer CI
+
+on:
+  pull_request:
+    paths: &paths
+      - 'scripts/**'
+      - 'docker-compose*.yml'
+      - 'garage.toml.example'
+      - 'infra/promoter/nats/**'
+      - '.github/workflows/installer-ci.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: scripts
+        run: python3 -m unittest -v test_stack_setup tests.test_install
+
+  # As root on Linux, because the containers run as uid 1000 and must still be
+  # able to read the secrets that setup writes. Docker on a Mac hides that.
+  install-as-root:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The installer uses the newest published images from this commit's history.
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Install DJ and Promoter
+        run: |
+          sudo env KLUBHUB_REPO_URL="file://$PWD" bash scripts/install.sh \
+            --both --dir /opt/klubhub --ref HEAD --yes \
+            --org-name CI --owner-email owner@example.test
+      - name: Both answer
+        run: |
+          curl -fsS http://127.0.0.1:8080/api/v1/health
+          curl -fsS http://127.0.0.1:8090/api/v1/health
+      - name: Container logs
+        if: failure()
+        run: |
+          docker ps -a
+          for c in $(docker ps -aq); do docker logs --tail 30 "$c" 2>&1 | sed "s/^/$c /"; done
