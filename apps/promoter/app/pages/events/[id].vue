@@ -71,6 +71,7 @@ async function change(to: EventStatus) {
         >
           {{ a.label }}
         </button>
+        <EventEmergencyErase :event="current" />
       </div>
     </div>
     <div class="page-body space-y-3">

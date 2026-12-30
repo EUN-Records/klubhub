@@ -86,6 +86,15 @@ describe('usePrivacyStore', () => {
     expect(s.events.e1?.purged_at).toBe('2026-10-20T10:00:00Z')
   })
 
+  it('asks for an emergency erase with the typed title and passes a refusal on', async () => {
+    const s = usePrivacyStore()
+    fetchMock.mockResolvedValueOnce({})
+    await s.emergencyErase('e1', 'Klubnacht 02')
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/events/e1/emergency-erase', expect.objectContaining({ method: 'POST', body: { confirm: 'Klubnacht 02' } }))
+    fetchMock.mockRejectedValueOnce({ statusCode: 403, data: { error: 'reauthentication_required' } })
+    await expect(s.emergencyErase('e1', 'Klubnacht 02')).rejects.toMatchObject({ error: 'reauthentication_required' })
+  })
+
   it('marks the event erased even when the reload after an erase fails', async () => {
     const s = usePrivacyStore()
     s.events = { e1: privacy(null) }

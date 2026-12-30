@@ -346,27 +346,36 @@ func (s *Service) Purge(ctx context.Context, eventID uuid.UUID, confirm, actor s
 		return out, err
 	}
 	err = s.db.WithTenant(ctx, tenant, func(tx pgx.Tx) error {
-		e, purged, err := lockEvent(ctx, tx, eventID)
-		if err != nil {
-			return err
-		}
-		now := s.clock()
-		switch {
-		case purged:
-			return ErrEventPurged
-		case !Ended(e.StartsAt, e.EndsAt, now):
-			return ErrNotEnded
-		case !TitleMatches(confirm, e.Title):
-			return &InvalidError{Field: "confirm", Problem: "type the event title"}
-		}
-		days, err := retentionDays(ctx, tx)
-		if err != nil {
-			return err
-		}
-		out, err = s.purgeLocked(ctx, tx, tenant, e, days, TriggerManual, actor, now)
+		out, err = purgeNow(ctx, tx, tenant, eventID, confirm, actor, s.clock(), false)
 		return err
 	})
 	return out, err
+}
+
+// PurgeUnended is Purge inside the caller's tenant transaction, for an event
+// that may still be running or not have started (identity.EmergencyErase).
+func PurgeUnended(ctx context.Context, tx pgx.Tx, tenant, eventID uuid.UUID, confirm, actor string, now time.Time) (PurgeResult, error) {
+	return purgeNow(ctx, tx, tenant, eventID, confirm, actor, now.UTC(), true)
+}
+
+func purgeNow(ctx context.Context, tx pgx.Tx, tenant, eventID uuid.UUID, confirm, actor string, now time.Time, unended bool) (PurgeResult, error) {
+	e, purged, err := lockEvent(ctx, tx, eventID)
+	if err != nil {
+		return PurgeResult{}, err
+	}
+	switch {
+	case purged:
+		return PurgeResult{}, ErrEventPurged
+	case !unended && !Ended(e.StartsAt, e.EndsAt, now):
+		return PurgeResult{}, ErrNotEnded
+	case !TitleMatches(confirm, e.Title):
+		return PurgeResult{}, &InvalidError{Field: "confirm", Problem: "type the event title"}
+	}
+	days, err := retentionDays(ctx, tx)
+	if err != nil {
+		return PurgeResult{}, err
+	}
+	return purgeLocked(ctx, tx, tenant, e, days, TriggerManual, actor, now)
 }
 
 // lockEvent locks the event row for the purge (writers take a share lock on
@@ -393,7 +402,7 @@ func lockEvent(ctx context.Context, tx pgx.Tx, eventID uuid.UUID) (eventRow, boo
 // erased, door PINs and outreach requests deleted and door sessions
 // revoked. It records the purge with counts, emits retention.purged
 // (identifiers only) and audits it.
-func (s *Service) purgeLocked(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, e eventRow, days int, trigger, actor string, now time.Time) (PurgeResult, error) {
+func purgeLocked(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, e eventRow, days int, trigger, actor string, now time.Time) (PurgeResult, error) {
 	res := PurgeResult{TenantID: tenant, EventID: e.ID, PurgedAt: now, Trigger: trigger}
 	steps := []struct {
 		n    *int
@@ -551,7 +560,7 @@ func (s *Service) runTenant(ctx context.Context, tenant uuid.UUID) ([]PurgeResul
 			if !Due(PurgeAfter(e.StartsAt, e.EndsAt, days), now) {
 				return nil
 			}
-			r, err := s.purgeLocked(ctx, tx, tenant, e, days, TriggerSchedule, SystemActor, now)
+			r, err := purgeLocked(ctx, tx, tenant, e, days, TriggerSchedule, SystemActor, now)
 			res = &r
 			return err
 		})

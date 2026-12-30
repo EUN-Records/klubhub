@@ -115,6 +115,17 @@ test_event_purge_is_not_for_planners_or_door if {
 	d.deny_reason == "no_role_grant"
 }
 
+test_emergency_erase_is_for_owners_with_recent_auth if {
+	authz.decision.allow with input as base(["owner"], "event.emergency_erase")
+	stale := json.patch(base(["owner"], "event.emergency_erase"), [{"op": "replace", "path": "/context/now", "value": 1000 + 901}])
+	s := authz.decision with input as stale
+	s.deny_reason == "reauthentication_required"
+	every role in ["admin", "booker", "finance", "marketing", "door"] {
+		d := authz.decision with input as base([role], "event.emergency_erase")
+		d.deny_reason == "no_role_grant"
+	}
+}
+
 # Talent PII (the promoter's DJ book, SPEC §6.2 v2.1 Q3): owner/admin via
 # known_actions, booker explicitly — NOT finance (holds booking.read for
 # artist_fee but must not read talent PII), NOT marketing, NOT door.
