@@ -21,7 +21,7 @@ Before any command, confirm:
 - [ ] Docker Engine 24+ with Compose v2, daemon running.
 - [ ] Architecture is `linux/amd64` or `linux/arm64`. Tags up to `v1.2.0` are `linux/arm64` only; on amd64 pick a tag that lists both platforms and set `APP_PLATFORM=linux/amd64`.
 - [ ] Host can pull `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}`.
-- [ ] Selected `IMAGE_TAG` actually contains the runtime fixes. The default is `v1.5.1`; local changes do not propagate to existing GHCR tags.
+- [ ] Selected `IMAGE_TAG` actually contains the runtime fixes. The default is `v1.5.2`; local changes do not propagate to existing GHCR tags.
 - [ ] Working directory is the repo root containing `docker-compose.prod.yml`.
 - [ ] The current branch is one you intend to deploy. Do not deploy a dirty tree.
 - [ ] No `.env` is being silently imported — every Compose call uses `--env-file /dev/null`.
@@ -226,7 +226,7 @@ bash scripts/restore.sh --help
 
 Rules:
 
-- Backups are readable only by the user who made them. Archives from v1.5.1 and earlier are readable by every user on the server: run `chmod 600 /var/backups/klubhub/*` once.
+- Backups are readable only by the user who made them. Archives from v1.5.1 and earlier are readable by every user on the server: run `chmod 600 /var/backups/klubhub/klubhub-backup-*` once.
 - **Restore is destructive.** It drops and recreates the database. Run restore drills against disposable volumes with non-colliding host ports — never against the production database.
 - The archive contains a database dump and stored objects. It is **not** complete without the matching `.local/prod/` private state. Back up both, separately, securely.
 - Restore does not guarantee the original database survives; it creates a new database from the archive. Document the actual outcome.
