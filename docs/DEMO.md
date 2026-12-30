@@ -1,4 +1,6 @@
-# Browser-only demo
+# Browser-only demos
+
+KlubHub Promoter has a demo as well: see [KlubHub Promoter](#klubhub-promoter).
 
 A demo of KlubHub DJ runs at **https://klubhub.io/demo/**. It is the real Nuxt
 app built as a static single-page app. An in-browser API replaces the Go
@@ -17,13 +19,13 @@ are all zeros.
 |---|---|---|
 | Build flag | `apps/dj/nuxt.config.ts` | `NUXT_DEMO=1` sets `ssr: false` and `app.baseURL: '/demo/'` (override with `NUXT_APP_BASE_URL`). It adds `<meta name="robots" content="noindex">` and `runtimeConfig.public.demo = true`, and prerenders `/`, `/tracklist`, `/social`, `/epk`, `/gigs`, `/rider`, `/finance`, `/outreach`, and `/releases` as SPA shells (plus `200.html`/`404.html`). It uses an empty `serverDir`, so no Nitro routes, dev mocks or Playwright plugin are bundled, skips the production `NUXT_PUBLIC_API_BASE` guard and the proxy, and builds into `.nuxt-demo`/`.output-demo`. Edition features stay at their defaults (RA import off). |
 || Plugin | `apps/dj/app/plugins/00.demo.client.ts` | Runs first (`enforce: 'pre'`) and does nothing unless `runtimeConfig.public.demo` is set. In the demo it lazy-loads `app/demo` and installs the fetch shim, so normal builds never download the demo code. ||
-|| Fetch shim | `apps/dj/app/demo/fetch.ts` | Wraps `globalThis.fetch`. Same-origin requests to `<baseURL>api/v1/*` are answered in-process. Everything else (assets, fonts) passes through. The stores' `$fetch` calls go through it unchanged. ||
+|| Fetch shim | `libs/ui/app/utils/demoFetch.ts` (shared with the Promoter demo) | Wraps `globalThis.fetch`. Same-origin requests to `<baseURL>api/v1/*` are answered in-process. Everything else (assets, fonts) passes through. The stores' `$fetch` calls go through it unchanged. ||
 || Router and handlers | `apps/dj/app/demo/router.ts`, `handlers/*.ts` | Method + path patterns with one module per domain: settings, tracklists, social, epk, gigs (with venues and contacts), finance, rider, outreach, releases. Status codes and error bodies match the Go API: `{ "error": "..." }` in general, and `{ error, message, problems? }` for finance (see [`INVOICING.md`](./INVOICING.md)) and rider (`{ error, message }`). ||
 | Rider rules | `apps/dj/shared/rider-mock/` | The rider contract of `api/internal/rider` as pure code: `updatedAt` tokens on updates (422 missing, 409 stale), name and section limits, unique template names, one rider per live gig, and a deleted template detaching from its riders. The Nitro dev mocks under `apps/dj/server/api/v1/rider/` and the demo both use it. |
 | Finance rules | `apps/dj/shared/finance-mock/` | The invoicing contract (tax suggestion, numbering at issue, issue checks, credit notes, corrections, payments, balances) as pure code. The Nitro dev mocks under `apps/dj/server/api/v1/finance/` and the demo both use it, so there is one copy of the rules. |
 | Persistence | `apps/dj/app/demo/state.ts` | One JSON document under the `klubhub-demo:v1` key. It is seeded on the first visit. If storage is blocked or full, the demo keeps working in memory. Bump the key's version when the state shape changes incompatibly. |
 | Images | `apps/dj/app/utils/apiAssetUrl.ts` | `<img>` tags that point at the API (post images, storage proxy) go through `apiAssetUrl()`. The demo registers a resolver that returns a local data URL. Outside the demo, the path is returned unchanged. |
-| Banner | `apps/dj/app/components/TheDemoBanner.vue` | Reads "DEMO · Your changes stay in this browser" and holds the two-step **Reset demo** button and links to klubhub.io and GitHub. |
+| Banner | `libs/ui/app/components/Kh/DemoBanner.vue`, used by `apps/dj/app/components/TheDemoBanner.vue` | Reads "DEMO · Your changes stay in this browser" and holds the two-step **Reset demo** button and links to klubhub.io and GitHub. |
 
 ## What is simulated
 
@@ -75,9 +77,10 @@ checks that **Reset demo** restores the seed data. It builds the demo first if
 ## Publishing
 
 `.github/workflows/pages.yml` has a `demo` job. It installs the pnpm
-workspace, runs the demo unit tests, and builds the demo. The site job then
+workspace, runs the demo unit tests, and builds both demos. The site job then
 copies the result to `dist/site/demo/` before uploading the Pages artifact.
-The workflow runs on changes to `apps/dj/**` so the demo tracks the app. See
+The workflow runs on changes to `apps/dj/**` and `apps/promoter/**` so the demos
+track the apps. See
 [`github-pages.md`](./github-pages.md).
 
 GitHub Pages serves only the site's root `404.html`, so an unknown path under
@@ -103,3 +106,36 @@ Rules for seed data:
 
 When the app calls a new endpoint, add a handler to the matching module in
 `apps/dj/app/demo/handlers/`. Unknown `/api/v1` routes answer 404 in the demo.
+
+## KlubHub Promoter
+
+The Promoter demo runs at **https://klubhub.io/demo/promoter/**. It is built the
+same way (`NUXT_DEMO=1`, static, no server), with one difference: it has no
+demo handlers of its own. It runs the dev mock handlers under
+`apps/promoter/server/api/v1/` in the browser, so the demo and `nuxt dev`
+always behave the same. When the app calls a new endpoint, add the mock route
+and the demo has it too.
+
+| Piece | Where | What it does |
+|---|---|---|
+| Build flag | `apps/promoter/nuxt.config.ts` | As in the DJ app. `nuxt-security` and `nuxt-nats` are left out, because there is no server. Normal builds drop the demo plugin at build time, and with it the demo code and the mocks. |
+| Mocks in the browser | `apps/promoter/demo-vite-plugin.mjs`, `app/demo/h3.ts`, `app/demo/node.ts` | Gives the mock files browser versions of the h3 helpers, `Buffer` and `node:crypto` they use. A mock that needs another helper has to add it there. |
+| Routing and saved state | `apps/promoter/app/demo/backend.ts` | Routes by file name, like Nitro. After every change it saves `mockState` (exported by `-mockDb.ts`) and the sealed key data under the `klubhub-promoter-demo:v1` key. New mock data that must survive a reload goes into `mockState`. Bump the key when a shape changes incompatibly. |
+| Direct links | `apps/site/public/404.html` | GitHub Pages has no file for a single event or venue. The site's 404 page opens the demo, which restores the address. |
+
+Visitors start signed in as an owner with two-factor on. After LOGOUT, any email
+and password signs in. No email is sent: a booking offer only appears in the sent
+log. Uploaded files are read in the browser.
+
+Not included: the door app (`/door`) and setting up door phones. They need a
+camera, a service worker, a second device and a server, so the demo shows a
+short explanation there (`app/demo/DoorPage.vue`).
+
+The mock data must follow the rules in
+[Updating the seed data](#updating-the-seed-data). A unit test checks its domains.
+
+```sh
+pnpm nx run @dev/dj:build-demo            # first: it replaces dist/demo
+pnpm nx run @dev/promoter:build-demo      # into dist/demo/promoter
+pnpm --filter @dev/promoter exec vitest run app/demo
+```

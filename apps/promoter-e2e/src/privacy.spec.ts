@@ -28,7 +28,7 @@ async function endedEvent(request: APIRequestContext, title: string, daysAgo = 3
     name: 'Artist guests', type: 'artist', collect_contact: false, entry_terms: { price_mode: 'free', reduced_price_text: '', cutoff_at: null, perks: [] },
   } })).json() as { id: string };
   const alloc = await (await request.post(`/api/v1/events/${ev.id}/lists/${list.id}/allocations`, { data: {
-    label: 'Kaiser', submitter_contact: null, quota: 6, plus_n_max: 1, deadline: null, requires_approval: false,
+    label: 'Kilo Demo', submitter_contact: null, quota: 6, plus_n_max: 1, deadline: null, requires_approval: false,
   } })).json() as { id: string };
   const added = await request.post(`/api/v1/events/${ev.id}/guests`, { data: {
     list_id: list.id, allocation_id: alloc.id, source: 'paste', guests: [{ name: 'Mara Weiss', plus_n: 1 }, { name: 'Tomasz Nowak', plus_n: 0 }],
@@ -289,13 +289,13 @@ test.describe('privacy and retention (mock API)', () => {
     const add = await request.post('/api/v1/events/e-klubnacht-01/guests', { data: { list_id: 'gl-01-artist', allocation_id: null, source: 'manual', guests: [{ name: 'New Name', plus_n: 0 }] } });
     expect(add.status()).toBe(409);
     expect(await add.text()).toContain('event_purged');
-    expect((await request.get('/api/v1/events/e-klubnacht-01/report/list-back.csv?allocation_id=al-01-kaiser')).status()).toBe(409);
+    expect((await request.get('/api/v1/events/e-klubnacht-01/report/list-back.csv?allocation_id=al-01-kilo')).status()).toBe(409);
 
     await page.goto('/events/e-klubnacht-01/report');
     await hydrated(page);
     await expect(page.getByTestId('kpi-arrived')).toBeVisible();
     await expect(page.getByTestId('list-back-purged')).toHaveText('List-backs are off because guest names were erased.');
-    await expect(page.getByTestId('report-submitters')).toContainText('Kaiser');
+    await expect(page.getByTestId('report-submitters')).toContainText('Kilo Demo');
     await expect(page.getByRole('button', { name: /List back/ })).toHaveCount(0);
     await expect(page.getByTestId('report-list-backs-link')).toHaveCount(0);
 

@@ -38,7 +38,7 @@ test.describe('events, export and venues (mock API)', () => {
   });
 
   test('protected venue fields need a second factor to show', async ({ page }) => {
-    await page.goto('/venues/v-tresor');
+    await page.goto('/venues/v-alpha');
     await hydrated(page);
     await expect(page.getByLabel('ADDRESS: hidden')).toBeVisible();
     await page.getByRole('button', { name: 'SHOW TO EDIT' }).click();
@@ -46,7 +46,7 @@ test.describe('events, export and venues (mock API)', () => {
   });
 
   test('a venue used by upcoming events cannot be archived', async ({ page }) => {
-    await page.goto('/venues/v-tresor');
+    await page.goto('/venues/v-alpha');
     await hydrated(page);
     page.once('dialog', d => d.accept());
     await page.getByRole('button', { name: 'ARCHIVE' }).click();
@@ -56,7 +56,7 @@ test.describe('events, export and venues (mock API)', () => {
   test('collective profile refuses non-https links and warns on low contrast', async ({ page }) => {
     await page.goto('/settings');
     await hydrated(page);
-    await page.getByLabel('WEBSITE').fill('http://nachtwerk.example');
+    await page.getByLabel('WEBSITE').fill('http://collective.example');
     await page.getByLabel('Accent colour hex').fill('#1a1a40');
     await expect(page.getByText(/hard to read/i)).toBeVisible();
     await page.getByRole('button', { name: 'SAVE PROFILE' }).click();

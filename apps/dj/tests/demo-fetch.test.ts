@@ -2,7 +2,7 @@
 // Demo fetch shim, tracklist parser, PDF writer and social/EPK handlers.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDemoBackend } from '../app/demo/backend'
-import { demoApiPath, installDemoFetch } from '../app/demo/fetch'
+import { demoApiPath, installDemoFetch } from '#kui/utils/demoFetch'
 import { buildPdf } from '../app/demo/lib/pdf'
 import { parseTracklist } from '../app/demo/lib/parser'
 import { zonedToUtc } from '../app/demo/lib/util'

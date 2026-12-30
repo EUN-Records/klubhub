@@ -48,7 +48,7 @@ test.describe('bookings: availability & outreach (mock API)', () => {
     await expect(page.getByTestId('composer')).toBeVisible();
     await expect(page.getByTestId('composer-subject')).toHaveValue('Booking offer: {{event_name}} on {{date}}');
     await expect(page.getByTestId('composer-preview')).toContainText('Booking offer: Klubnacht 03 on');
-    await expect(page.getByTestId('composer-preview')).toContainText('Venue: Tresor.West');
+    await expect(page.getByTestId('composer-preview')).toContainText('Venue: Club Alpha');
     await expect(page.getByTestId('venue-warning')).toHaveCount(0);
 
     await page.getByTestId('composer-send').click();
@@ -72,7 +72,7 @@ test.describe('bookings: availability & outreach (mock API)', () => {
     // preview renders the venue empty.
     await expect(page.getByTestId('venue-warning')).toBeVisible();
     await expect(page.getByTestId('composer-preview')).toContainText('Venue: \n');
-    await expect(page.getByTestId('composer-preview')).not.toContainText('Tresor.West');
+    await expect(page.getByTestId('composer-preview')).not.toContainText('Club Alpha');
   });
 
   test('the talent book adds a DJ and one-click do-not-contact suppresses them', async ({ page }) => {

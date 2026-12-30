@@ -8,22 +8,7 @@ import type { Contact, Gig, Venue } from '../types/gig'
 import type { ScheduledPost, SocialAccount } from '../types/social'
 import type { Track, Tracklist } from '../types/tracklist'
 
-export interface DemoRequest {
-  method: string
-  /** Path starting at /api/v1/, without the app base URL or query. */
-  path: string
-  query: URLSearchParams
-  /** Parsed JSON, FormData, raw text, or null. */
-  body: unknown
-}
-
-export interface DemoResponse {
-  status: number
-  /** JSON body (ignored when `blob` is set). */
-  body?: unknown
-  blob?: Blob
-  headers?: Record<string, string>
-}
+export type { DemoRequest, DemoResponse } from '#kui/utils/demoFetch'
 
 export interface GigLinks {
   venues: { venue_id: string; is_primary: boolean }[]

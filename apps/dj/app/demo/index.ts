@@ -2,7 +2,7 @@
 
 import { setApiAssetResolver } from '../utils/apiAssetUrl'
 import { createDemoBackend, type DemoBackend } from './backend'
-import { installDemoFetch } from './fetch'
+import { installDemoFetch } from '#kui/utils/demoFetch'
 import { browserStorage } from './state'
 
 export type { DemoBackend }

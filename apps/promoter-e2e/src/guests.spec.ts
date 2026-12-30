@@ -21,7 +21,7 @@ test.describe('guest lists and guest table (mock API)', () => {
     await page.getByRole('link', { name: 'GUESTS', exact: true }).last().click();
     await expect(page).toHaveURL(/\/events\/e-klubnacht\/guests$/);
     const artist = page.getByRole('region', { name: 'List Artist guests' });
-    await expect(artist.getByRole('meter', { name: /Ben Klock allocation/ })).toBeVisible();
+    await expect(artist.getByRole('meter', { name: /Ada Example allocation/ })).toBeVisible();
     await expect(artist.getByText('APPROVAL')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Guest status' }).getByRole('button', { name: /^PENDING/ })).toBeVisible();
   });

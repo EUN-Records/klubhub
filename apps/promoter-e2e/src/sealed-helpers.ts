@@ -48,7 +48,7 @@ export async function setUpSealed(page: Page): Promise<string[]> {
   const continueBtn = section.getByTestId('sealed-kit-continue');
   await expect(continueBtn).toBeDisabled();
   const [download] = await Promise.all([page.waitForEvent('download'), section.getByTestId('sealed-kit-download').click()]);
-  expect(download.suggestedFilename()).toBe('klubhub-recovery-kit-nachtwerk.txt');
+  expect(download.suggestedFilename()).toBe('klubhub-recovery-kit-example-collective.txt');
   const text = await readFile(String(await download.path()), 'utf8');
   expect(text).toContain(`${groups.slice(0, 4).join(' ')}`);
   expect(text).toContain(`${groups.slice(4).join(' ')}`);

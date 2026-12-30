@@ -92,16 +92,16 @@ test.describe('post-event report (mock API)', () => {
     await openReport(page);
     const subs = page.getByTestId('report-submitters');
     const firstRows = subs.locator('tbody tr');
-    await expect(firstRows.nth(0)).toContainText('Kaiser');
+    await expect(firstRows.nth(0)).toContainText('Kilo Demo');
     await expect(firstRows.nth(1)).toContainText('Lena W');
     await expect(firstRows.nth(2)).toContainText('REVOKED');
     await expect(page.getByTestId('report-lists').locator('tbody tr').first()).toContainText('Artist guests');
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'List back CSV for Kaiser' }).click(),
+      page.getByRole('button', { name: 'List back CSV for Kilo Demo' }).click(),
     ]);
-    expect(download.suggestedFilename()).toBe('klubnacht-02-list-back-kaiser.csv');
+    expect(download.suggestedFilename()).toBe('klubnacht-02-list-back-kilo-demo.csv');
     let csv = '';
     for await (const chunk of await download.createReadStream()) csv += chunk.toString();
     const [header, ...rows] = csv.replace(/^\uFEFF/, '').trim().split('\n');
@@ -113,7 +113,7 @@ test.describe('post-event report (mock API)', () => {
     expect(rows.find(r => r.startsWith('Yusuf Demir'))).toBe('Yusuf Demir,1,going,no,0,');
     const notice = page.getByTestId('report-notice');
     await expect(notice).toHaveAttribute('role', 'status');
-    await expect(notice).toHaveText(/List back for Kaiser downloaded: 3 guests, \d+ arrived\. Send it to them\./);
+    await expect(notice).toHaveText(/List back for Kilo Demo downloaded: 3 guests, \d+ arrived\. Send it to them\./);
     // A reload clears the stale notice.
     await page.getByRole('button', { name: 'REFRESH' }).click();
     await expect(notice).toHaveCount(0);
@@ -140,7 +140,7 @@ test.describe('post-event report (mock API)', () => {
 
   test('list-back refuses a missing id and another event\'s allocation', async ({ request }) => {
     expect((await request.get('/api/v1/events/e-klubnacht-02/report/list-back.csv')).status()).toBe(422);
-    expect((await request.get('/api/v1/events/e-klubnacht-02/report/list-back.csv?allocation_id=al-ben')).status()).toBe(404);
+    expect((await request.get('/api/v1/events/e-klubnacht-02/report/list-back.csv?allocation_id=al-ada')).status()).toBe(404);
   });
 
   test('tickets by type show scans of valid tickets', async ({ page }) => {

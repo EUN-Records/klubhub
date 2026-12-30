@@ -67,6 +67,7 @@ dd { margin: var(--s1) 0 0 var(--s6); color: var(--color-on-surface-variant); fo
 .future-product { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s4); align-items: center; border-bottom: var(--line); padding: var(--s5) 0; }
 .future-product h3 { font-size: var(--t-h3); margin-top: var(--s1); }
 .future-product > p { font-size: var(--t-small); color: var(--color-on-surface-variant); }
+.future-product .button { margin-top: var(--s2); }
 .ownership { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s7); }
 .ownership h2 { margin-top: var(--s4); line-height: 1.15; }
 .ownership-copy p + p { margin-top: var(--s3); }

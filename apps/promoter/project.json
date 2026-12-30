@@ -16,6 +16,17 @@
         "command": "node apps/promoter/scripts/build-prod.mjs",
         "cwd": "."
       }
+    },
+    "build-demo": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": [
+        "{workspaceRoot}/dist/demo/promoter"
+      ],
+      "options": {
+        "command": "node apps/promoter/scripts/build-demo.mjs",
+        "cwd": "."
+      }
     }
   }
 }

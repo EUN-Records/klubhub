@@ -13,6 +13,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
   those details.
 - Demo: a release's page works, with status, deadlines, links and checklist.
   Until now it only showed RETRY.
+- Demo: KlubHub Promoter has a browser demo too, at
+  https://klubhub.io/demo/promoter/. The door app is not part of it.
+
+### Changed
+
+- The sample data of the Promoter dev server uses invented names only.
 
 ## [1.5.1] - 2026-12-30
 

@@ -12,9 +12,9 @@ export default defineEventHandler((event) => {
   const { venue: _v, stages, lineup, issues: _i, ...ev } = e
   return {
     event: ev, stages, lineup: [...lineup].sort((a, b) => a.billing_order - b.billing_order), location,
-    organizer: 'Nachtwerk Collective',
+    organizer: 'Example Collective',
     organizer_profile: {
-      name: 'Nachtwerk Collective', url: orgProfile.website_url ?? undefined, bio: orgProfile.bio || undefined,
+      name: 'Example Collective', url: orgProfile.website_url ?? undefined, bio: orgProfile.bio || undefined,
       same_as: [orgProfile.instagram_url, orgProfile.soundcloud_url, orgProfile.ra_url].filter((l): l is string => !!l),
       accent_color: orgProfile.accent_color ?? undefined,
     },

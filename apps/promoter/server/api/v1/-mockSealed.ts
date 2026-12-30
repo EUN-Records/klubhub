@@ -49,9 +49,9 @@ function freshNs(): Ns {
   const ns: Ns = {
     // All names are fictional.
     members: [
-      { user_id: MOCK_USER_ID, name: 'Owner (you)', email: 'owner@nachtwerk.example', role: 'owner' },
-      { user_id: '0190f1d2-7c1a-7a00-9f00-0000000000b1', name: 'Lena Park', email: 'lena@nachtwerk.example', role: 'booker' },
-      { user_id: '0190f1d2-7c1a-7a00-9f00-0000000000b2', name: 'Sam Ortiz', email: 'sam@nachtwerk.example', role: 'admin' },
+      { user_id: MOCK_USER_ID, name: 'Owner (you)', email: 'owner@collective.example', role: 'owner' },
+      { user_id: '0190f1d2-7c1a-7a00-9f00-0000000000b1', name: 'Lena Park', email: 'lena@collective.example', role: 'booker' },
+      { user_id: '0190f1d2-7c1a-7a00-9f00-0000000000b2', name: 'Sam Ortiz', email: 'sam@collective.example', role: 'admin' },
     ],
     memberKeys: new Map(),
     orgKeys: [],
@@ -67,13 +67,14 @@ function freshNs(): Ns {
   return ns
 }
 
-const spaces = new Map<string, Ns>()
+/** Exported for the browser demo, which saves it (app/demo/backend.ts). */
+export const sealedSpaces = new Map<string, Ns>()
 
 function nsOf(event: H3Event): Ns {
   const raw = getCookie(event, SEALED_NS_COOKIE)
   const key = raw && /^[\w-]{1,64}$/.test(raw) ? raw : 'default'
-  let ns = spaces.get(key)
-  if (!ns) spaces.set(key, (ns = freshNs()))
+  let ns = sealedSpaces.get(key)
+  if (!ns) sealedSpaces.set(key, (ns = freshNs()))
   return ns
 }
 
@@ -277,7 +278,7 @@ export function putDeviceWrap(event: H3Event, deviceId: string, b: { version?: n
 
 /** A revoked door device loses its wraps everywhere; this collective must rotate. */
 export function onDeviceRevoked(event: H3Event, deviceId: string) {
-  for (const ns of spaces.values()) ns.wraps = ns.wraps.filter(w => !(w.recipient_kind === 'device' && w.recipient_id === deviceId))
+  for (const ns of sealedSpaces.values()) ns.wraps = ns.wraps.filter(w => !(w.recipient_kind === 'device' && w.recipient_id === deviceId))
   const ns = nsOf(event)
   if (active(ns)) ns.state = { rotation_pending: true, rotation_reason: 'device_revoked', pending_since: new Date().toISOString() }
 }
