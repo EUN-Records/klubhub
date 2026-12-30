@@ -23,6 +23,9 @@ import (
 // as internal/finance).
 var testPool *pgxpool.Pool
 
+// testDB is the same database as the owner, for rows the app role cannot touch.
+var testDB *sql.DB
+
 func TestMain(m *testing.M) {
 	flag.Parse()
 	if os.Getenv("SKIP_INTEGRATION") == "1" || testing.Short() {
@@ -66,7 +69,7 @@ func TestMain(m *testing.M) {
 		println("RunMigrations:", err.Error())
 		os.Exit(1)
 	}
-	_ = db.Close()
+	testDB = db
 
 	testPool, err = appdb.NewPool(ctx, connStr)
 	if err != nil {
@@ -77,6 +80,7 @@ func TestMain(m *testing.M) {
 
 	code := m.Run()
 	testPool.Close()
+	_ = testDB.Close()
 	_ = container.Terminate(context.Background())
 	os.Exit(code)
 }
