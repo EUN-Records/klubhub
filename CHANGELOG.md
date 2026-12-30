@@ -11,10 +11,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Upgrade notes
 
 - Upgrade from `v1.4.0` or later. Migrations 047–049 run on start; Promoter has
-  none. `./klubhub rollback` to `v1.5.1` works with the migrated database, but
-  takes the security fixes below back out.
-- If you back up with `scripts/backup.sh`, or copied the nginx example from
-  `docs/PRODUCTION.md`, there is something to do by hand: see Security below.
+  none. `./klubhub rollback` to `v1.5.2` or `v1.5.1` works with the migrated
+  database, but `v1.5.1` lacks the security fixes.
+- Coming from `v1.5.1` or older, also do the two things by hand from the
+  [v1.5.2 release notes](docs/release-notes/v1.5.2.md#what-you-need-to-do).
 - `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.6.0`.
 
 ### Added
@@ -33,6 +33,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
   belong to a tenant. Nothing changes in use.
 - The sample data of the Promoter dev server uses invented names only.
 - klubhub.io lists the KlubHub Promoter features one by one, like KlubHub DJ.
+
+## [1.5.2] - 2026-12-30
+
+### Upgrade notes
+
+- Security fixes only. There are no migrations, and `./klubhub rollback` goes
+  back to `v1.5.1`.
+- Two things the update cannot do for you: protect older archives of
+  `scripts/backup.sh`, and add a login to a proxy that has none
+  ([release notes](docs/release-notes/v1.5.2.md#what-you-need-to-do)).
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.5.2`.
+
+### Changed
+
 - Promoter: the audience list loads 500 contacts at a time, with LOAD MORE.
 
 ### Security

@@ -19,7 +19,8 @@ matches your role.
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Release history and what's changed since the last tagged release |
 || [`release-notes/v1.0.1.md`](./release-notes/v1.0.1.md) | Runtime, CI, and onboarding hardening (PRs #5, #7, #9, #10, #11, #12); operator follow-up steps for GHCR publish and Plunk workflow rename |
 || [`release-notes/v1.1.0-phase5.md`](./release-notes/v1.1.0-phase5.md) | **Phase 5** — Finance Tracker module: invoices, payments, agreements, PDF rendering, self-hostable Plunk email |
-| [`release-notes/v1.6.0.md`](./release-notes/v1.6.0.md) | **v1.6.0** — edit and delete releases, security fixes, Promoter demo in the browser; upgrade from v1.4.0 or later |
+| [`release-notes/v1.6.0.md`](./release-notes/v1.6.0.md) | **v1.6.0** — edit and delete releases, Promoter demo in the browser, groundwork for several DJs per install; upgrade from v1.4.0 or later |
+| [`release-notes/v1.5.2.md`](./release-notes/v1.5.2.md) | **v1.5.2** — security fixes, and two things to do by hand |
 | [`release-notes/v1.5.1.md`](./release-notes/v1.5.1.md) | **v1.5.1** — starts on Linux when installed as root or any user other than uid 1000 |
 | [`release-notes/v1.5.0.md`](./release-notes/v1.5.0.md) | **v1.5.0** — reliability and privacy fixes, e-invoices on ARM, replaceable calendar links, Promoter door by QR code (preview); upgrade from v1.4.0 |
 | [`release-notes/v1.4.0.md`](./release-notes/v1.4.0.md) | **v1.4.0** — Release Planner, Promoter campaign email (preview), images at `ghcr.io/eun-records`, groundwork for several DJs per install; upgrade steps |

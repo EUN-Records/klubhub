@@ -226,7 +226,7 @@ bash scripts/restore.sh --help
 
 Rules:
 
-- Backups are readable only by the user who made them. Archives from v1.5.1 and earlier are readable by every user on the server: run `chmod 600 /var/backups/klubhub/*` once.
+- Backups are readable only by the user who made them. Archives from v1.5.1 and earlier are readable by every user on the server: run `chmod 600 /var/backups/klubhub/klubhub-backup-*` once.
 - **Restore is destructive.** It drops and recreates the database. Run restore drills against disposable volumes with non-colliding host ports — never against the production database.
 - The archive contains a database dump and stored objects. It is **not** complete without the matching `.local/prod/` private state. Back up both, separately, securely.
 - Restore does not guarantee the original database survives; it creates a new database from the archive. Document the actual outcome.
