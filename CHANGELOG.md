@@ -11,7 +11,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Upgrade notes
 
 - Only the setup scripts change. There are no migrations, and
-  `./klubhub rollback` to `v1.5.0` works.
+  `./klubhub rollback` to `v1.5.0` works where `v1.5.0` could start.
 - If your install on Linux never started, run the install command again with the
   same folder ([release notes](docs/release-notes/v1.5.1.md#if-your-install-never-started)).
 - `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.5.1`.
