@@ -46,7 +46,9 @@ func (r *Repository) GetContent(ctx context.Context) (*EPKContent, error) {
 	return scanContent(row)
 }
 
-// UpsertContent performs INSERT ... ON CONFLICT DO UPDATE on the singleton row.
+// UpsertContent updates the singleton row, creating it first if needed. It must
+// not name the unique index in ON CONFLICT, because that index will get a
+// tenant and this version must keep working after a rollback (ADR 0008).
 // Only non-nil fields in req are applied; JSONB slices/maps replace existing values when provided.
 func (r *Repository) UpsertContent(ctx context.Context, req UpsertEPKContentRequest) (*EPKContent, error) {
 	// Encode JSONB fields.
@@ -85,36 +87,47 @@ func (r *Repository) UpsertContent(ctx context.Context, req UpsertEPKContentRequ
 		stagePlotPath = *req.StagePlotPath
 	}
 
-	row := r.pool.QueryRow(ctx, `
-		INSERT INTO epk_content
-			(bio_short, bio_long, tech_rider, stage_plot_path,
-			 gig_highlights, press_quotes, photo_paths, section_visibility)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT ((true)) DO UPDATE
-			SET bio_short          = CASE WHEN $9  THEN EXCLUDED.bio_short          ELSE epk_content.bio_short          END,
-			    bio_long           = CASE WHEN $10 THEN EXCLUDED.bio_long           ELSE epk_content.bio_long           END,
-			    tech_rider         = CASE WHEN $11 THEN EXCLUDED.tech_rider         ELSE epk_content.tech_rider         END,
-			    stage_plot_path    = CASE WHEN $12 THEN EXCLUDED.stage_plot_path    ELSE epk_content.stage_plot_path    END,
-			    gig_highlights     = CASE WHEN $13 THEN EXCLUDED.gig_highlights     ELSE epk_content.gig_highlights     END,
-			    press_quotes       = CASE WHEN $14 THEN EXCLUDED.press_quotes       ELSE epk_content.press_quotes       END,
-			    photo_paths        = CASE WHEN $15 THEN EXCLUDED.photo_paths        ELSE epk_content.photo_paths        END,
-			    section_visibility = CASE WHEN $16 THEN EXCLUDED.section_visibility ELSE epk_content.section_visibility END,
+	var content *EPKContent
+	err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO epk_content
+				(bio_short, bio_long, tech_rider, stage_plot_path,
+				 gig_highlights, press_quotes, photo_paths, section_visibility)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT DO NOTHING`,
+			bioShort, bioLong, techRider, stagePlotPath,
+			gigHighlightsJSON, pressQuotesJSON, photoPathsJSON, sectionVisJSON,
+		); err != nil {
+			return err
+		}
+		var err error
+		content, err = scanContent(tx.QueryRow(ctx, `
+			UPDATE epk_content
+			SET bio_short          = CASE WHEN $9  THEN $1 ELSE bio_short          END,
+			    bio_long           = CASE WHEN $10 THEN $2 ELSE bio_long           END,
+			    tech_rider         = CASE WHEN $11 THEN $3 ELSE tech_rider         END,
+			    stage_plot_path    = CASE WHEN $12 THEN $4 ELSE stage_plot_path    END,
+			    gig_highlights     = CASE WHEN $13 THEN $5 ELSE gig_highlights     END,
+			    press_quotes       = CASE WHEN $14 THEN $6 ELSE press_quotes       END,
+			    photo_paths        = CASE WHEN $15 THEN $7 ELSE photo_paths        END,
+			    section_visibility = CASE WHEN $16 THEN $8 ELSE section_visibility END,
 			    updated_at         = now()
-		RETURNING id, bio_short, bio_long, tech_rider, stage_plot_path,
-		          gig_highlights, press_quotes, photo_paths, section_visibility,
-		          created_at, updated_at`,
-		bioShort, bioLong, techRider, stagePlotPath,
-		gigHighlightsJSON, pressQuotesJSON, photoPathsJSON, sectionVisJSON,
-		// $9–$16: whether each field was provided. A nil pointer/slice/map
-		// means "absent from the request" and must leave the column alone;
-		// previously every collection column was overwritten on every save
-		// (a bio edit wiped photos and highlights), while an empty string
-		// could never clear a text field.
-		req.BioShort != nil, req.BioLong != nil, req.TechRider != nil, req.StagePlotPath != nil,
-		req.GigHighlights != nil, req.PressQuotes != nil, req.PhotoPaths != nil, req.SectionVisibility != nil,
-	)
-
-	return scanContent(row)
+			RETURNING id, bio_short, bio_long, tech_rider, stage_plot_path,
+			          gig_highlights, press_quotes, photo_paths, section_visibility,
+			          created_at, updated_at`,
+			bioShort, bioLong, techRider, stagePlotPath,
+			gigHighlightsJSON, pressQuotesJSON, photoPathsJSON, sectionVisJSON,
+			// $9–$16: whether each field was provided. A nil pointer/slice/map
+			// means "absent from the request" and must leave the column alone;
+			// previously every collection column was overwritten on every save
+			// (a bio edit wiped photos and highlights), while an empty string
+			// could never clear a text field.
+			req.BioShort != nil, req.BioLong != nil, req.TechRider != nil, req.StagePlotPath != nil,
+			req.GigHighlights != nil, req.PressQuotes != nil, req.PhotoPaths != nil, req.SectionVisibility != nil,
+		))
+		return err
+	})
+	return content, err
 }
 
 // InsertExport inserts a new epk_exports row and returns the created record.
