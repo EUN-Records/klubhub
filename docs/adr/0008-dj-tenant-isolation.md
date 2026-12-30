@@ -65,7 +65,9 @@ Until step 4 is done the app must not serve more than one DJ.
   includes `tenant_id` fails on that insert. Outreach suppressions did this, so
   the release before migration 045 must already use `ON CONFLICT DO NOTHING`.
   Rolling back past that release makes adding a suppression fail; existing ones
-  still apply. EPK, social and release tables have the same pattern.
+  still apply. The EPK content, the social account and the release checklist
+  template did it too; their migrations must wait for a release that saves
+  without naming the key.
 - Work that outlives its request uses `context.WithoutCancel`, which keeps the
   tenant. `context.Background()` would lose it.
 

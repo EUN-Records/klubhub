@@ -329,17 +329,23 @@ func (r *Repository) GetChecklistTemplate(ctx context.Context) ([]string, error)
 	return labels, nil
 }
 
-// SaveChecklistTemplate stores the default template for future releases.
+// SaveChecklistTemplate stores the default template for future releases. It
+// does not name the unique index in ON CONFLICT (see epk.UpsertContent).
 func (r *Repository) SaveChecklistTemplate(ctx context.Context, labels []string) error {
 	raw, err := json.Marshal(labels)
 	if err != nil {
 		return err
 	}
-	_, err = r.pool.Exec(ctx, `
-		INSERT INTO release_checklist_templates (label, items)
-		VALUES ('default', $1)
-		ON CONFLICT ((1)) DO UPDATE SET items = EXCLUDED.items, updated_at = now()`, raw)
-	return err
+	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO release_checklist_templates (label, items)
+			VALUES ('default', $1)
+			ON CONFLICT DO NOTHING`, raw); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE release_checklist_templates SET items = $1, updated_at = now()`, raw)
+		return err
+	})
 }
 
 // List returns every live release ordered by release date, then title.
