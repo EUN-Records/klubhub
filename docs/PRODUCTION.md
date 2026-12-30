@@ -21,7 +21,7 @@ Before any command, confirm:
 - [ ] Docker Engine 24+ with Compose v2, daemon running.
 - [ ] Architecture is `linux/amd64` or `linux/arm64`. Tags up to `v1.2.0` are `linux/arm64` only; on amd64 pick a tag that lists both platforms and set `APP_PLATFORM=linux/amd64`.
 - [ ] Host can pull `ghcr.io/eun-records/klubhub-dj-api:${IMAGE_TAG:?Set IMAGE_TAG to the published release}`.
-- [ ] Selected `IMAGE_TAG` actually contains the runtime fixes. The default is `v1.5.0`; local changes do not propagate to existing GHCR tags.
+- [ ] Selected `IMAGE_TAG` actually contains the runtime fixes. The default is `v1.5.1`; local changes do not propagate to existing GHCR tags.
 - [ ] Working directory is the repo root containing `docker-compose.prod.yml`.
 - [ ] The current branch is one you intend to deploy. Do not deploy a dirty tree.
 - [ ] No `.env` is being silently imported — every Compose call uses `--env-file /dev/null`.
@@ -56,7 +56,7 @@ Production private state lives in `.local/prod/` (gitignored). Do not read or pr
 | `s3_secret_key` | Garage application key secret (provisioned by setup) |
 | `garage.toml` | Garage configuration (copied from `garage.toml.example`) |
 
-Setup creates these files inside a directory of mode `0700`, so no other user of the machine can reach them. The five that the app reads have mode `0644`, because its container runs as uid 1000 and could not read a `0600` file of another user, such as root; the others have `0600`. Rerunning setup preserves existing files and only fills gaps. Setup is **not** a rotation tool — see "Secret rotation" below before changing any of these.
+Setup creates these files with mode `0600` inside a directory of mode `0700`. On Linux, when setup runs as another user than uid 1000, such as root, the five that the app reads get mode `0644`: its container runs as uid 1000 and could not read them otherwise. The directory still keeps other users of the machine out. Rerunning setup preserves existing files and only fills gaps. Setup is **not** a rotation tool — see "Secret rotation" below before changing any of these.
 
 ---
 

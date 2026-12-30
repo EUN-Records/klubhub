@@ -15,7 +15,7 @@ import stack_setup as setup
 
 class SetupTests(unittest.TestCase):
     def test_prepare_is_private_and_no_clobber(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(setup, "APP_UID", os.getuid()):
             directory = Path(tmp) / "dev"
             config = directory / "garage.toml"
             setup.prepare(directory, config)
@@ -24,21 +24,33 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(original, {p.name: p.read_bytes() for p in directory.iterdir()})
             self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
             for p in directory.iterdir():
-                # The app runs as another user than the one that installs it.
-                self.assertEqual(p.stat().st_mode & 0o777, 0o644 if p.name in setup.APP_SECRETS else 0o600, p.name)
+                self.assertEqual(p.stat().st_mode & 0o777, 0o600, p.name)
             self.assertNotIn("s3_access_key", original)
             self.assertNotIn("rpc_secret =", config.read_text())
 
     def test_rerun_repairs_secrets_the_app_cannot_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "prod"
-            setup.prepare(directory, directory / "garage.toml")
+            config = directory / "garage.toml"
+            setup.prepare(directory, config)
             for name in setup.APP_SECRETS[:3]:
                 (directory / name).chmod(0o600)  # as every version up to v1.5.0 left them
-            self.assertTrue(setup.prepare(directory, directory / "garage.toml"))
-            self.assertFalse(setup.prepare(directory, directory / "garage.toml"), "nothing left to repair")
-            for name in setup.APP_SECRETS[:3]:
-                self.assertEqual((directory / name).stat().st_mode & 0o777, 0o644)
+            with patch.object(setup.sys, "platform", "linux"), \
+                    patch.object(setup, "APP_UID", os.getuid() + 1):
+                self.assertTrue(setup.prepare(directory, config))
+                self.assertFalse(setup.prepare(directory, config), "nothing left to repair")
+            for p in directory.iterdir():
+                self.assertEqual(p.stat().st_mode & 0o777, 0o644 if p.name in setup.APP_SECRETS else 0o600, p.name)
+
+    def test_secrets_the_app_can_read_stay_private(self):
+        # Setup up to v1.5.0 refuses any other mode, also after a rollback.
+        for platform, app_uid in (("darwin", os.getuid() + 1), ("linux", os.getuid())):
+            with tempfile.TemporaryDirectory() as tmp, patch.object(setup.sys, "platform", platform), \
+                    patch.object(setup, "APP_UID", app_uid):
+                directory = Path(tmp) / "prod"
+                self.assertFalse(setup.prepare(directory, directory / "garage.toml"))
+                for p in directory.iterdir():
+                    self.assertEqual(p.stat().st_mode & 0o777, 0o600, p.name)
 
     def test_other_loose_modes_still_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -128,7 +140,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(dev["services"]["app"]["environment"]["NUXT_INTERNAL_URL"], "http://host.docker.internal:4200")
         self.assertNotIn("build", prod["services"]["app"])
         self.assertNotIn("ports", prod["services"]["db"])
-        self.assertEqual(prod["services"]["app"]["image"], "ghcr.io/eun-records/klubhub-dj-api:v1.5.0")
+        self.assertEqual(prod["services"]["app"]["image"], "ghcr.io/eun-records/klubhub-dj-api:v1.5.1")
         self.assertEqual(prod["services"]["app"]["environment"]["SERVE_FRONTEND"], "true")
         admin = [p for p in configs["debug"]["services"]["storage"]["ports"] if p["target"] == 3903]
         self.assertEqual(len(admin), 1)
