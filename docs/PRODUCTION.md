@@ -56,7 +56,7 @@ Production private state lives in `.local/prod/` (gitignored). Do not read or pr
 | `s3_secret_key` | Garage application key secret (provisioned by setup) |
 | `garage.toml` | Garage configuration (copied from `garage.toml.example`) |
 
-Setup creates these files with mode `0600` inside a directory of mode `0700`. Rerunning setup preserves existing files and only fills gaps. Setup is **not** a rotation tool — see "Secret rotation" below before changing any of these.
+Setup creates these files inside a directory of mode `0700`, so no other user of the machine can reach them. The five that the app reads have mode `0644`, because its container runs as uid 1000 and could not read a `0600` file of another user, such as root; the others have `0600`. Rerunning setup preserves existing files and only fills gaps. Setup is **not** a rotation tool — see "Secret rotation" below before changing any of these.
 
 ---
 

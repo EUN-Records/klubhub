@@ -24,9 +24,41 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(original, {p.name: p.read_bytes() for p in directory.iterdir()})
             self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
             for p in directory.iterdir():
-                self.assertEqual(p.stat().st_mode & 0o777, 0o600)
+                # The app runs as another user than the one that installs it.
+                self.assertEqual(p.stat().st_mode & 0o777, 0o644 if p.name in setup.APP_SECRETS else 0o600, p.name)
             self.assertNotIn("s3_access_key", original)
             self.assertNotIn("rpc_secret =", config.read_text())
+
+    def test_rerun_repairs_secrets_the_app_cannot_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "prod"
+            setup.prepare(directory, directory / "garage.toml")
+            for name in setup.APP_SECRETS[:3]:
+                (directory / name).chmod(0o600)  # as every version up to v1.5.0 left them
+            self.assertTrue(setup.prepare(directory, directory / "garage.toml"))
+            self.assertFalse(setup.prepare(directory, directory / "garage.toml"), "nothing left to repair")
+            for name in setup.APP_SECRETS[:3]:
+                self.assertEqual((directory / name).stat().st_mode & 0o777, 0o644)
+
+    def test_other_loose_modes_still_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, mode in (("garage_rpc_secret", 0o644), ("ical_secret", 0o666)):
+                path = Path(tmp) / name
+                path.write_text("x")
+                path.chmod(mode)
+                with self.assertRaises(RuntimeError):
+                    setup.publish(path, "x")
+
+    def test_every_secret_of_the_app_is_readable_for_it(self):
+        compose = (setup.ROOT / "docker-compose.prod.yml").read_text()
+        app = compose[compose.index("\n  app:"):]
+        block = app[app.index("\n    secrets:\n") + len("\n    secrets:\n"):]
+        used = []
+        for line in block.splitlines():
+            if not line.startswith("      - "):
+                break
+            used.append(line.strip()[2:])
+        self.assertEqual(sorted(used), sorted(setup.APP_SECRETS))
 
     def test_empty_or_symlink_credentials_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:

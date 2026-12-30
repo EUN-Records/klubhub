@@ -20,6 +20,13 @@ import time
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# The app container runs as uid 1000, and Compose mounts secret files with their
+# host owner and mode. On Linux it can't read a 0600 file of another user, such
+# as root. These are 0644 inside a 0700 directory, so no other host user can
+# reach them.
+APP_SECRETS = ("postgres_password", "token_encryption_key", "ical_secret",
+               "s3_access_key", "s3_secret_key")
+
 
 def private_dir(path):
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -36,7 +43,8 @@ def publish(path, value):
     if path.exists():
         if not path.is_file() or path.stat().st_size == 0:
             raise RuntimeError("Existing setup file is empty or not a regular file")
-        if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        readable = 0o044 if path.name in APP_SECRETS else 0
+        if stat.S_IMODE(path.stat().st_mode) & 0o077 & ~readable:
             raise RuntimeError("Existing setup file must be private (chmod 600)")
         return
     fd, temp = tempfile.mkstemp(prefix=".setup-", dir=path.parent)
@@ -50,6 +58,17 @@ def publish(path, value):
         os.unlink(temp)
 
 
+def let_app_read(secret_dir):
+    """Returns whether a file had to be changed."""
+    changed = False
+    for name in APP_SECRETS:
+        path = secret_dir / name
+        if path.exists() and stat.S_IMODE(path.stat().st_mode) != 0o644:
+            path.chmod(0o644)
+            changed = True
+    return changed
+
+
 def prepare(secret_dir, config):
     private_dir(secret_dir)
     for name in ("postgres_password", "garage_rpc_secret", "garage_admin_token",
@@ -57,6 +76,7 @@ def prepare(secret_dir, config):
         publish(secret_dir / name, secrets.token_hex(32) + "\n")
     private_dir(config.parent)
     publish(config, (ROOT / "garage.toml.example").read_text())
+    return let_app_read(secret_dir)
 
 
 class Stack:
@@ -132,6 +152,7 @@ class Stack:
             if path.exists() and path.read_text().strip() != value:
                 raise RuntimeError("Existing S3 credential differs; refusing replacement")
             publish(path, value + "\n")
+        let_app_read(self.secret_dir)
         self.garage("bucket", "allow", bucket, "--read", "--write", "--key", access.group(1))
         self.garage("key", "info", access.group(1))
         info = self.garage("bucket", "info", bucket).stdout
@@ -177,7 +198,7 @@ def main():
     with os.fdopen(fd, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not args.bootstrap_only:
-            prepare(stack.secret_dir, stack.config)
+            repaired = prepare(stack.secret_dir, stack.config)
         if args.prepare_only:
             print("Private setup files ready; existing files preserved.")
             return
@@ -185,6 +206,10 @@ def main():
             stack.run(["up", "-d", "--wait", "storage"])
         stack.bootstrap()
         if not args.bootstrap_only:
+            if repaired:
+                # An app that could not read them is between ever longer restart
+                # attempts, and "up --wait" would give up on it. Start it afresh.
+                stack.run(["stop", "app"], check=False, capture=True)
             stack.run(["up", "-d", "--wait"] + (["--build"] if mode == "dev" else []))
             stack.plunk()
             print("Stack ready.")
