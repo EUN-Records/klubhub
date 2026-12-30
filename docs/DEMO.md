@@ -35,7 +35,7 @@ are all zeros.
 | Gigs | Full CRUD, links to venues, contacts and tracklists, and filters. The booking PDF is a generated text PDF. **Export iCal** downloads an `.ics` file, because a live feed URL needs a server. |
 || Finance | Every invoicing rule from the shared core applies: drafts from gigs, EU reverse charge, US invoices with withholding, issuing, payments, credit notes and corrections. The "Earnings" panel is fully wired: the income/expense ledger, multi-currency summaries (FIN-06 / FIN-09), per-gig / per-month / per-year P&L (FIN-07), gig-linked auto-income on `payment_status → paid` (FIN-03) and persistent FIN-04 / FIN-05 reconciliation prompts work from the same shared rules as the production app. No tax/VAT amounts are shown (FIN-10). ||
 || Outreach | Availability slots with city/country/genres/fee, matching promoter contacts and venues per city, reusable booking-request templates, sending a request (recorded in the sent log with EPK attachment — no email is sent), and a do-not-contact list. ||
-|| Releases | Three sample releases (one overdue) with deadlines, shown in the list and the timeline strip. New releases start at "demo sent" and use the API's validation. Status changes, platform links and the promo checklist are not in the demo yet, because the release detail page is still being built. ||
+|| Releases | Three sample releases (one overdue) with deadlines, shown in the list and the timeline strip. Create, edit and delete releases, move their status, and manage deadlines, platform links and the promo checklist. The API's validation applies. ||
 || Not included | Resident Advisor import (open source, but the demo has no RA endpoints), email sending, and multi-user access. ||
 
 ## Build and preview locally

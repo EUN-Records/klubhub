@@ -8,6 +8,7 @@ import { storeToRefs } from 'pinia'
 import { Plus } from 'lucide-vue-next'
 import { useReleaseStore } from '~/stores/releases'
 import { isReleaseOverdue, type Deadline, type ReleaseInput } from '~/types/release'
+import ReleaseFormDialog from '~/components/release/ReleaseFormDialog.vue'
 import ReleaseListRow from '~/components/release/ReleaseListRow.vue'
 
 useHead({ title: 'Releases: KlubHub DJ' })
@@ -16,10 +17,6 @@ const store = useReleaseStore()
 const { releases, loading, error } = storeToRefs(store)
 
 const formOpen = ref(false)
-const title = ref('')
-const artists = ref('')
-const releaseDate = ref('')
-const saving = ref(false)
 const timelineDeadlines = ref<Array<{ releaseId: string; releaseTitle: string; deadline: Deadline }>>([])
 
 const overdueCount = computed(() => releases.value.filter((r) => isReleaseOverdue(r)).length)
@@ -48,26 +45,7 @@ async function load(): Promise<void> {
 
 onMounted(load)
 
-function openForm(): void {
-  title.value = ''
-  artists.value = ''
-  releaseDate.value = ''
-  formOpen.value = true
-}
-
-async function create(): Promise<void> {
-  if (!title.value.trim() || !releaseDate.value) return
-  saving.value = true
-  const payload: ReleaseInput = {
-    title: title.value.trim(),
-    artists: artists.value.trim(),
-    release_date: releaseDate.value,
-    format: 'digital',
-  }
-  const created = await store.createRelease(payload)
-  saving.value = false
-  if (created) formOpen.value = false
-}
+const create = async (input: ReleaseInput) => (await store.createRelease(input)) !== null
 </script>
 
 <template>
@@ -84,7 +62,7 @@ async function create(): Promise<void> {
           type="button"
           class="flex items-center gap-1 px-3 py-2 border border-primary text-primary text-[9px] uppercase tracking-terminal hover:bg-primary hover:text-background transition-colors"
           data-testid="new-release"
-          @click="openForm"
+          @click="formOpen = true"
         >
           <Plus class="w-3 h-3" /> New
         </button>
@@ -123,59 +101,6 @@ async function create(): Promise<void> {
       <ReleaseListRow v-for="release in releases" :key="release.id" :release="release" />
     </section>
 
-    <section
-      v-if="formOpen"
-      class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60"
-      @click.self="formOpen = false"
-    >
-      <div class="w-full sm:max-w-md bg-surface-container border border-outline/60 p-4">
-        <h2 class="font-terminal text-sm tracking-terminal uppercase mb-3">New release</h2>
-        <label class="block mb-2">
-          <span class="font-terminal text-[9px] uppercase tracking-terminal text-tertiary">Title</span>
-          <input
-            v-model="title"
-            type="text"
-            class="w-full mt-1 px-2 py-1 bg-background border border-outline/60 font-terminal text-xs"
-            data-testid="release-title"
-          >
-        </label>
-        <label class="block mb-2">
-          <span class="font-terminal text-[9px] uppercase tracking-terminal text-tertiary">Artists</span>
-          <input
-            v-model="artists"
-            type="text"
-            class="w-full mt-1 px-2 py-1 bg-background border border-outline/60 font-terminal text-xs"
-            data-testid="release-artists"
-          >
-        </label>
-        <label class="block mb-3">
-          <span class="font-terminal text-[9px] uppercase tracking-terminal text-tertiary">Release date</span>
-          <input
-            v-model="releaseDate"
-            type="date"
-            class="w-full mt-1 px-2 py-1 bg-background border border-outline/60 font-terminal text-xs"
-            data-testid="release-date"
-          >
-        </label>
-        <div class="flex gap-2 justify-end">
-          <button
-            type="button"
-            class="px-3 py-2 border border-outline/60 font-terminal text-[9px] uppercase tracking-terminal text-tertiary"
-            @click="formOpen = false"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class="px-3 py-2 border border-primary text-primary font-terminal text-[9px] uppercase tracking-terminal disabled:opacity-50"
-            :disabled="saving || !title.trim() || !releaseDate"
-            data-testid="release-save"
-            @click="create"
-          >
-            {{ saving ? 'Saving…' : 'Create' }}
-          </button>
-        </div>
-      </div>
-    </section>
+    <ReleaseFormDialog :open="formOpen" @save="create" @close="formOpen = false" />
   </div>
 </template>

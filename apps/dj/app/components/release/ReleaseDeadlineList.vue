@@ -64,7 +64,7 @@ async function submit(): Promise<void> {
           {{ deadline.name }}
         </button>
         <span class="font-terminal text-[9px] uppercase tracking-terminal text-tertiary">
-          {{ deadline.due_date }}
+          {{ deadline.due_date.slice(0, 10) }}
         </span>
         <button
           type="button"

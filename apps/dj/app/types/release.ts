@@ -86,6 +86,12 @@ export const RELEASE_STATUS_LABELS: Record<ReleaseStatus, string> = {
   released: 'Released',
 }
 
+export const RELEASE_FORMAT_LABELS: Record<ReleaseFormat, string> = {
+  digital: 'Digital',
+  vinyl: 'Vinyl',
+  both: 'Digital + vinyl',
+}
+
 export const RELEASE_PLATFORM_LABELS: Record<ReleasePlatform, string> = {
   beatport: 'Beatport',
   bandcamp: 'Bandcamp',

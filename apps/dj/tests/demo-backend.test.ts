@@ -527,4 +527,68 @@ describe('demo releases', () => {
     expect((await call(b, 'POST', '/api/v1/releases', { title: ' ', release_date: '2026-12-01' })).status).toBe(422)
     expect((await call(b, 'POST', '/api/v1/releases', { title: 'X', release_date: '2026-12-01', format: 'cassette' })).status).toBe(422)
   })
+
+  it('edits every field, keeps the status, and deletes the release with its data', async () => {
+    const storage = new MemoryStorage()
+    const b = backend(storage)
+    const id = '00000000-0000-4000-8000-000000000701'
+    const path = `/api/v1/releases/${id}`
+    const input = { title: ' Day Shift ', artists: 'A, B', label: 'L', distributor: 'D', release_date: '2027-01-15', format: 'both', notes: 'n' }
+    const edited = await call(b, 'PUT', path, input)
+    expect(edited.status).toBe(200)
+    expect(edited.body.data).toMatchObject({ ...input, title: 'Day Shift', release_date: '2027-01-15T00:00:00Z', status: 'mastering' })
+    expect((await call(b, 'PUT', path, { ...input, title: '' })).status).toBe(422)
+    expect((await call(b, 'GET', path)).body.data.title).toBe('Day Shift')
+
+    expect((await call(b, 'DELETE', path)).status).toBe(204)
+    for (const p of ['', '/deadlines', '/links', '/checklist']) expect((await call(b, 'GET', path + p)).status).toBe(404)
+    expect((await call(b, 'PUT', path, input)).status).toBe(404)
+    expect((await call(b, 'DELETE', path)).status).toBe(404)
+    const saved = JSON.parse(storage.getItem(STORAGE_KEY)!).releases
+    expect(saved.releases).toHaveLength(2)
+    expect(saved.deadlines.some((x: { release_id: string }) => x.release_id === id)).toBe(false)
+  })
+
+  it('serves the detail page: status, deadlines, links and checklist', async () => {
+    const b = backend()
+    const path = '/api/v1/releases/00000000-0000-4000-8000-000000000701'
+    expect((await call(b, 'POST', `${path}/transition`, { status: 'released' })).status).toBe(409)
+    expect((await call(b, 'POST', `${path}/transition`, { status: 'artwork' })).body.data.status).toBe('artwork')
+
+    const due = (await call(b, 'POST', `${path}/deadlines`, { name: 'Vinyl test press', due_date: '2026-10-01' })).body.data
+    expect((await call(b, 'POST', `${path}/deadlines/${due.id}/complete`)).body.data.completed).toBe(true)
+    expect((await call(b, 'DELETE', `${path}/deadlines/${due.id}`)).status).toBe(204)
+    expect((await call(b, 'GET', `${path}/deadlines`)).body.data).toHaveLength(3)
+
+    for (const url of ['https://example.com/a', 'https://example.com/b']) {
+      expect((await call(b, 'POST', `${path}/links`, { platform: 'bandcamp', url })).status).toBe(201)
+    }
+    expect((await call(b, 'POST', `${path}/links`, { platform: 'bandcamp', url: 'javascript:alert(1)' })).status).toBe(422)
+    expect((await call(b, 'GET', `${path}/links`)).body.data.map((l: { url: string }) => l.url)).toEqual(['https://example.com/b'])
+    expect((await call(b, 'DELETE', `${path}/links/bandcamp`)).status).toBe(204)
+
+    const items = (await call(b, 'GET', `${path}/checklist`)).body.data
+    expect(items).toHaveLength(6)
+    expect((await call(b, 'POST', `${path}/checklist/${items[0].id}/toggle`, { done: true })).body.data.done).toBe(true)
+    expect((await call(b, 'POST', `${path}/checklist`, { label: 'Call the shop' })).status).toBe(201)
+    expect((await call(b, 'DELETE', `${path}/checklist/${items[1].id}`)).status).toBe(204)
+    expect((await call(b, 'POST', `${path}/checklist/save-as-default`)).status).toBe(204)
+    const next = (await call(b, 'POST', '/api/v1/releases', { title: 'Next', release_date: '2026-12-01' })).body.data
+    const labels = (await call(b, 'GET', `/api/v1/releases/${next.id}/checklist`)).body.data.map((x: { label: string }) => x.label)
+    expect(labels).toHaveLength(6)
+    expect(labels).toContain('Call the shop')
+    expect(labels).not.toContain(items[1].label)
+  })
+
+  it('loads a state saved before links and the checklist existed', async () => {
+    const storage = new MemoryStorage()
+    await call(backend(storage), 'POST', '/api/v1/releases', { title: 'Old', release_date: '2026-12-01' })
+    const old = JSON.parse(storage.getItem(STORAGE_KEY)!)
+    const { releases, deadlines } = old.releases
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...old, releases: { releases, deadlines } }))
+    const b = backend(storage)
+    const id = releases.at(-1).id
+    expect((await call(b, 'GET', `/api/v1/releases/${id}/links`)).body.data).toEqual([])
+    expect((await call(b, 'GET', `/api/v1/releases/${id}/checklist`)).body.data).toHaveLength(6)
+  })
 })
