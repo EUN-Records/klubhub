@@ -6,6 +6,17 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+### Upgrade notes
+
+- Upgrade from `v1.4.0` or later. Migrations 047–049 run on start; Promoter has
+  none. `./klubhub rollback` to `v1.5.2` or `v1.5.1` works with the migrated
+  database, but `v1.5.1` lacks the security fixes.
+- Coming from `v1.5.1` or older, also do the two things by hand from the
+  [v1.5.2 release notes](docs/release-notes/v1.5.2.md#what-you-need-to-do).
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.6.0`.
+
 ### Added
 
 - Releases: EDIT and DELETE on a release's page. The form for a new release now
@@ -18,6 +29,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Groundwork for several DJs per install: tracklists, riders and settings now
+  belong to a tenant. Nothing changes in use.
 - The sample data of the Promoter dev server uses invented names only.
 - klubhub.io lists the KlubHub Promoter features one by one, like KlubHub DJ.
 

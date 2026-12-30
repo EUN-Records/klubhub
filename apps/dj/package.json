@@ -1,6 +1,6 @@
 {
   "name": "@dev/dj",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "private": true,
   "dependencies": {
     "@dev/ui": "workspace:*",
