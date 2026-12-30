@@ -37,10 +37,13 @@ directly; moving them all to that style is a rewrite.
    invoice numbers, social accounts, template names). Done: contacts and venues
    (migration 042); billing profile, invoices, payments and finance entries
    (043); stored documents, sent emails and agreements (044); outreach slots,
-   templates, sent log and suppressions (045).
+   templates, sent log and suppressions (045); tracklists and tracks (047);
+   rider templates and gig riders (048); settings (049).
 3. Object storage keys, encryption keys and background workers per tenant.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
-   fallback and with a login role that is not a superuser.
+   fallback and with a login role that is not a superuser. The calendar feed and
+   the booking PDF are opened without a login, so their secret must then say
+   which tenant they are for; `ICAL_SECRET` belongs to the whole install.
 
 Until step 4 is done the app must not serve more than one DJ.
 
@@ -64,9 +67,11 @@ Until step 4 is done the app must not serve more than one DJ.
   includes `tenant_id` fails on that insert. Outreach suppressions did this, so
   the release before migration 045 must already use `ON CONFLICT DO NOTHING`.
   Rolling back past that release makes adding a suppression fail; existing ones
-  still apply. EPK, social and release tables have the same pattern.
-- Known code to change in step 2: the artwork fetch in the tracklist service,
-  which uses `context.Background()` and would lose its tenant.
+  still apply. The EPK content, the social account and the release checklist
+  template did it too; their migrations must wait for a release that saves
+  without naming the key.
+- Work that outlives its request uses `context.WithoutCancel`, which keeps the
+  tenant. `context.Background()` would lose it.
 
 ## Alternatives
 - Promoter's explicit transactions (ADR 0006): stricter, but every DJ

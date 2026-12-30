@@ -151,6 +151,17 @@ describe('useReleaseStore', () => {
     expect(mockFetch).toHaveBeenCalledWith('/api/v1/releases/r-1/checklist/save-as-default', { method: 'POST' });
   });
 
+  it('keeps the release on screen when a delete of another one answers', async () => {
+    mockFetch.mockImplementation((url: string) =>
+      Promise.resolve({ data: url === '/api/v1/releases' ? [mockRelease] : mockRelease }));
+    const store = setup();
+    await store.fetchRelease('r-1');
+    expect(await store.deleteRelease('r-0')).toBe(true);
+    expect(store.current?.id).toBe('r-1');
+    expect(await store.deleteRelease('r-1')).toBe(true);
+    expect(store.current).toBeNull();
+  });
+
   it('drops a late answer for a release the page has left', async () => {
     let answerA!: (v: unknown) => void
     mockFetch.mockImplementation((url: string) => {

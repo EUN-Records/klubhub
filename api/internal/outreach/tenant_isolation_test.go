@@ -40,7 +40,7 @@ func seedOutreach(t *testing.T, r *rig, name string) (context.Context, outreachB
 	_, err := testDB.Exec(`INSERT INTO tenants (id, name) VALUES ($1, $2)`, b.tenant, name)
 	must(err)
 	t.Cleanup(func() {
-		for _, table := range append(append([]string{}, outreachTables...), "email_messages", "contacts") {
+		for _, table := range append(append([]string{}, outreachTables...), "email_messages", "contacts", "user_settings") {
 			if _, err := testDB.Exec(`DELETE FROM `+table+` WHERE tenant_id = $1`, b.tenant); err != nil {
 				t.Errorf("clean up %s: %v", table, err)
 			}
@@ -49,6 +49,8 @@ func seedOutreach(t *testing.T, r *rig, name string) (context.Context, outreachB
 			t.Errorf("clean up tenant: %v", err)
 		}
 	})
+	_, err = testPool.Exec(ctx, `INSERT INTO user_settings (contact_info) VALUES ('{"name":"Integration DJ","email":"dj@klubhub.example"}')`)
+	must(err)
 	must(testPool.QueryRow(ctx, `INSERT INTO contacts (name, email, type, city) VALUES ($1, 'club@isolation.example', 'promoter', 'Isolation City') RETURNING id`,
 		name).Scan(&b.contact))
 	b.slot, err = r.repo.CreateSlot(ctx, &SlotCreate{Date: Date(time.Now().AddDate(0, 4, 0)), City: "Isolation City", Country: "DE", Genres: []string{"techno"}})
@@ -66,7 +68,6 @@ func seedOutreach(t *testing.T, r *rig, name string) (context.Context, outreachB
 // ids. A cap of one request a day shows that each DJ has their own.
 func TestIntegration_OutreachIsIsolatedPerTenant(t *testing.T) {
 	r := newRig(t, 1)
-	r.setDJContactInfo(t, `{"name":"Integration DJ","email":"dj@klubhub.example"}`)
 	ctxA, a := seedOutreach(t, r, "DJ A")
 	ctxB, b := seedOutreach(t, r, "DJ B")
 	refused := func(what string, err, want error) {
@@ -132,7 +133,6 @@ func TestIntegration_OutreachIsIsolatedPerTenant(t *testing.T) {
 // tenant: DJ B's request cannot point at DJ A's rows.
 func TestIntegration_OutreachRequestsCannotPointAtAnotherTenant(t *testing.T) {
 	r := newRig(t, 1)
-	r.setDJContactInfo(t, `{"name":"Integration DJ","email":"dj@klubhub.example"}`)
 	ctxA, a := seedOutreach(t, r, "DJ A")
 	ctxB, b := seedOutreach(t, r, "DJ B")
 	for column, target := range map[string]uuid.UUID{

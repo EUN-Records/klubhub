@@ -28,6 +28,7 @@ const { current } = storeToRefs(useEventStore())
 const store = useDoorStore()
 const { device, devices, pinStatus, deviceFp } = storeToRefs(store)
 const uid = useId()
+const { isDemo } = useDemo()
 
 const id = computed(() => current.value?.id ?? '')
 const loadError = ref(false)
@@ -216,14 +217,17 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
       <button type="button" class="btn-hud btn-hud-ghost btn-hud-sm" style="min-height:44px;" @click="refresh()">RETRY</button>
     </p>
 
-    <ol v-if="!purgedAt" class="how" aria-label="How to set up the door">
+    <p v-if="isDemo" class="warn" style="margin:0 0 14px;" data-testid="door-demo-note">
+      Setting up phones and scanning at the door need the full app, so they are not part of this demo. You can still try the PINs below.
+    </p>
+    <ol v-if="!purgedAt && !isDemo" class="how" aria-label="How to set up the door">
       <li><strong>Add each phone</strong> that will work at the door. It scans a code; nobody signs in on it.</li>
       <li><strong>Generate the PINs</strong> and tell the staff PIN to the door team.</li>
       <li><strong>Enter the staff PIN on each phone while it has internet.</strong> The guest list downloads, and the door then works without signal.</li>
     </ol>
 
     <div class="grid">
-      <ClientOnly><DoorAddPhone v-if="!purgedAt" :event-id="id" :suggested-label="suggestedLabel" /></ClientOnly>
+      <ClientOnly><DoorAddPhone v-if="!purgedAt && !isDemo" :event-id="id" :suggested-label="suggestedLabel" /></ClientOnly>
 
       <section class="hud-card glass panel" aria-labelledby="pins-h">
         <h2 id="pins-h" class="section-lbl" style="margin:0;"><KeyRound class="ic" aria-hidden="true" /> DOOR PINS</h2>
@@ -276,7 +280,7 @@ const when = (iso: string | null) => (iso ? `${dayLabel(iso, tz.value)} ${timeLa
       </section>
     </div>
 
-    <section class="hud-card glass panel" aria-labelledby="this-h">
+    <section v-if="!isDemo" class="hud-card glass panel" aria-labelledby="this-h">
       <h2 id="this-h" class="section-lbl" style="margin:0;"><MonitorSmartphone class="ic" aria-hidden="true" /> THIS BROWSER</h2>
       <p v-if="purgedAt" class="txt" data-testid="door-device-purged">This event's guest list was erased, so it can't be used at the door.</p>
       <ClientOnly v-else>

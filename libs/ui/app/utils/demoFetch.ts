@@ -1,8 +1,27 @@
 // Wraps globalThis.fetch so same-origin requests to <baseURL>api/v1/* are
-// answered by the demo backend. Everything else passes through untouched.
+// answered by a demo backend. Everything else passes through untouched.
+// Shared by the KlubHub DJ and KlubHub Promoter demos (docs/DEMO.md).
 
-import type { DemoBackend } from './backend'
-import type { DemoResponse } from './types'
+export interface DemoRequest {
+  method: string
+  /** Path starting at /api/v1/, without the app base URL or query. */
+  path: string
+  query: URLSearchParams
+  /** Parsed JSON, FormData, raw text, or null. */
+  body: unknown
+}
+
+export interface DemoResponse {
+  status: number
+  /** JSON body (ignored when `blob` is set). */
+  body?: unknown
+  blob?: Blob
+  headers?: Record<string, string>
+}
+
+export interface DemoFetchBackend {
+  handle: (req: DemoRequest) => Promise<DemoResponse>
+}
 
 /** Returns "/api/v1/..." for demo API URLs, or null for anything else. */
 export function demoApiPath(url: URL, origin: string, baseURL: string): string | null {
@@ -44,7 +63,7 @@ export interface InstallOptions {
   latencyMs?: number
 }
 
-export function installDemoFetch(backend: DemoBackend, opts: InstallOptions): () => void {
+export function installDemoFetch(backend: DemoFetchBackend, opts: InstallOptions): () => void {
   const native = globalThis.fetch
   const original = native.bind(globalThis)
   const origin = globalThis.location?.origin ?? 'http://localhost'

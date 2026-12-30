@@ -2,10 +2,17 @@
 // /releases/[id] — one release: its workflow state, deadlines, platform links
 // and the promo checklist.
 
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useReleaseStore } from '~/stores/releases'
-import { RELEASE_STATUS_LABELS, type ReleasePlatform, type ReleaseStatus } from '~/types/release'
+import {
+  RELEASE_FORMAT_LABELS,
+  RELEASE_STATUS_LABELS,
+  type ReleaseInput,
+  type ReleasePlatform,
+  type ReleaseStatus,
+} from '~/types/release'
+import ReleaseFormDialog from '~/components/release/ReleaseFormDialog.vue'
 import ReleaseStatusStepper from '~/components/release/ReleaseStatusStepper.vue'
 import ReleaseDeadlineList from '~/components/release/ReleaseDeadlineList.vue'
 import ReleaseLinkList from '~/components/release/ReleaseLinkList.vue'
@@ -16,6 +23,7 @@ const store = useReleaseStore()
 const { current, deadlines, links, checklist, error } = storeToRefs(store)
 
 const busy = ref(false)
+const editing = ref(false)
 // The page's own load state: the store's `loading` also flips on list refreshes after a status
 // change, and keying the editors on it would unmount them and drop their drafts.
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -50,6 +58,17 @@ async function run(change: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+const save = (input: ReleaseInput) => run(() => store.updateRelease(id.value, input))
+
+let left = false
+onBeforeUnmount(() => { left = true })
+
+async function remove(): Promise<void> {
+  if (!window.confirm(`Delete "${current.value?.title}" with its deadlines, links and checklist? This can't be undone.`)) return
+  const deleted = await run(() => store.deleteRelease(id.value))
+  if (deleted && !left) await navigateTo('/releases')
+}
+
 const move = (status: ReleaseStatus) => run(() => store.transitionRelease(id.value, status))
 const addDeadline = (name: string, dueDate: string) => run(() => store.addDeadline(id.value, name, dueDate))
 const completeDeadline = (deadlineId: string) => run(() => store.completeDeadline(id.value, deadlineId))
@@ -65,13 +84,27 @@ const saveAsDefault = () => run(() => store.saveChecklistAsTemplate(id.value))
 <template>
   <div class="min-h-screen bg-background text-foreground">
     <header class="px-4 pt-6 pb-4 border-b border-outline/40">
-      <h1 class="font-terminal text-lg tracking-terminal uppercase">
-        {{ current?.title ?? 'Release' }}
-      </h1>
+      <div class="flex items-start justify-between gap-3">
+        <h1 class="font-terminal text-lg tracking-terminal uppercase min-w-0 break-words">
+          {{ current?.title ?? 'Release' }}
+        </h1>
+        <div v-if="state === 'ready' && current" class="flex gap-2 shrink-0">
+          <button type="button" class="btn-hud btn-hud-ghost" :disabled="busy" data-testid="release-edit" @click="editing = true">
+            Edit
+          </button>
+          <button type="button" class="btn-hud btn-hud-ghost" :disabled="busy" data-testid="release-delete" @click="remove">
+            Delete
+          </button>
+        </div>
+      </div>
       <p v-if="current" class="font-terminal text-[9px] uppercase tracking-terminal text-tertiary">
         {{ current.artists || 'no artists yet' }} · {{ RELEASE_STATUS_LABELS[current.status] }} ·
-        {{ current.release_date }}
+        {{ current.release_date.slice(0, 10) }}
       </p>
+      <p v-if="current" class="font-terminal text-[9px] uppercase tracking-terminal text-tertiary">
+        {{ [current.label, current.distributor, RELEASE_FORMAT_LABELS[current.format]].filter(Boolean).join(' · ') }}
+      </p>
+      <p v-if="current?.notes" class="mt-2 text-xs whitespace-pre-line break-words">{{ current.notes }}</p>
     </header>
 
     <p v-if="error" class="px-4 py-2 text-[10px] uppercase tracking-terminal text-error">
@@ -115,5 +148,7 @@ const saveAsDefault = () => run(() => store.saveChecklistAsTemplate(id.value))
         @save-as-default="saveAsDefault"
       />
     </section>
+
+    <ReleaseFormDialog :open="editing" :release="current" @save="save" @close="editing = false" />
   </div>
 </template>

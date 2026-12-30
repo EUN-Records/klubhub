@@ -40,8 +40,8 @@ const iso = (offsetDays: number, hours = 0, minutes = 0) =>
   new Date(base.getTime() + offsetDays * DAY + (hours * 60 + minutes) * 60_000).toISOString()
 
 export const venues: Venue[] = [{
-  id: 'v-tresor', name: 'Tresor.West', city: 'Berlin', country: 'DE', timezone: 'Europe/Berlin', capacity: 1200,
-  curfew_local: '05:00', tech_notes: '2× CDJ-3000, DJM-V10, Funktion-One', archived_at: null,
+  id: 'v-alpha', name: 'Club Alpha', city: 'Berlin', country: 'DE', timezone: 'Europe/Berlin', capacity: 1200,
+  curfew_local: '05:00', tech_notes: '2 media players, 4-channel mixer, turntables on request', archived_at: null,
   protected: { address: true, geo: false, contact: true },
   rooms: [{ id: 'r-main', name: 'Main Room', capacity: 800, position: 0 }, { id: 'r-garden', name: 'Garden', capacity: 400, position: 1 }],
 }]
@@ -59,26 +59,26 @@ const common = {
 export const events: EventDetail[] = [
   detail({
     ...common, id: 'e-klubnacht', title: 'Klubnacht 03', slug: 'klubnacht-03', status: 'published',
-    starts_at: iso(6), ends_at: iso(6, 8), doors_at: iso(6, -0.5), venue_id: 'v-tresor', city: 'Berlin',
+    starts_at: iso(6), ends_at: iso(6, 8), doors_at: iso(6, -0.5), venue_id: 'v-alpha', city: 'Berlin',
     location_mode: 'venue', external_ticket_url: 'https://tickets.example/klubnacht-03', version: 4,
-    venue: { id: 'v-tresor', name: 'Tresor.West', city: 'Berlin' },
+    venue: { id: 'v-alpha', name: 'Club Alpha', city: 'Berlin' },
     stages: [
       { id: 's-main', name: 'Main Room', position: 0, curfew_at: iso(6, 6), changeover_minutes: 15 },
       { id: 's-garden', name: 'Garden', position: 1, curfew_at: null, changeover_minutes: 10 },
     ],
     lineup: [
-      { id: 'l1', stage_id: 's-main', display_name: 'Ben Klock', profile_url: 'https://ra.co/dj/benklock', billing_order: 0, b2b_group: null, set_start: iso(6, 3, 15), set_end: iso(6, 6) },
-      { id: 'l2', stage_id: 's-main', display_name: 'Dasha Rush', profile_url: null, billing_order: 1, b2b_group: null, set_start: iso(6, 1), set_end: iso(6, 3) },
-      { id: 'l3', stage_id: 's-main', display_name: 'Kaiser', profile_url: null, billing_order: 3, b2b_group: null, set_start: iso(6, 0), set_end: iso(6, 0, 45) },
-      { id: 'l4', stage_id: null, display_name: 'Oscar Mulero', profile_url: null, billing_order: 2, b2b_group: null, set_start: null, set_end: null },
+      { id: 'l1', stage_id: 's-main', display_name: 'Ada Example', profile_url: 'https://artists.example/ada', billing_order: 0, b2b_group: null, set_start: iso(6, 3, 15), set_end: iso(6, 6) },
+      { id: 'l2', stage_id: 's-main', display_name: 'Mira Sample', profile_url: null, billing_order: 1, b2b_group: null, set_start: iso(6, 1), set_end: iso(6, 3) },
+      { id: 'l3', stage_id: 's-main', display_name: 'Kilo Demo', profile_url: null, billing_order: 3, b2b_group: null, set_start: iso(6, 0), set_end: iso(6, 0, 45) },
+      { id: 'l4', stage_id: null, display_name: 'Theo Template', profile_url: null, billing_order: 2, b2b_group: null, set_start: null, set_end: null },
       { id: 'l5', stage_id: 's-garden', display_name: 'Lena W', profile_url: null, billing_order: 4, b2b_group: null, set_start: iso(6, 0), set_end: iso(6, 2, 30) },
     ],
   }),
   detail({
     ...common, id: 'e-warehouse', title: 'Warehouse 10', slug: 'warehouse-10', status: 'scheduled', publish_at: iso(2),
-    starts_at: iso(14), ends_at: iso(14, 10), doors_at: null, venue_id: 'v-tresor', city: 'Berlin',
+    starts_at: iso(14), ends_at: iso(14, 10), doors_at: null, venue_id: 'v-alpha', city: 'Berlin',
     location_mode: 'secret', location_reveal_at: iso(13, -9), external_ticket_url: null, version: 2,
-    venue: { id: 'v-tresor', name: 'Tresor.West', city: 'Berlin' }, stages: [], lineup: [],
+    venue: { id: 'v-alpha', name: 'Club Alpha', city: 'Berlin' }, stages: [], lineup: [],
   }),
   detail({
     ...common, id: 'e-halloween', title: 'Halloween Special', slug: 'halloween-special', status: 'draft',
@@ -88,17 +88,17 @@ export const events: EventDetail[] = [
   // Last week's night: the post-event report (P2.4) has door activity to show.
   detail({
     ...common, id: 'e-klubnacht-02', title: 'Klubnacht 02', slug: 'klubnacht-02', status: 'published',
-    starts_at: iso(-7), ends_at: iso(-7, 8), doors_at: null, venue_id: 'v-tresor', city: 'Berlin',
+    starts_at: iso(-7), ends_at: iso(-7, 8), doors_at: null, venue_id: 'v-alpha', city: 'Berlin',
     location_mode: 'venue', external_ticket_url: null, version: 3, capacity: 400,
-    venue: { id: 'v-tresor', name: 'Tresor.West', city: 'Berlin' }, stages: [], lineup: [],
+    venue: { id: 'v-alpha', name: 'Club Alpha', city: 'Berlin' }, stages: [], lineup: [],
   }),
   // Five weeks ago: guest data already erased by retention (P2.5); the rows
   // stay anonymised, so the report and the guest table still have numbers.
   detail({
     ...common, id: 'e-klubnacht-01', title: 'Klubnacht 01', slug: 'klubnacht-01', status: 'published',
-    starts_at: iso(-35), ends_at: iso(-35, 8), doors_at: null, venue_id: 'v-tresor', city: 'Berlin',
+    starts_at: iso(-35), ends_at: iso(-35, 8), doors_at: null, venue_id: 'v-alpha', city: 'Berlin',
     location_mode: 'venue', external_ticket_url: null, version: 2, capacity: 400,
-    venue: { id: 'v-tresor', name: 'Tresor.West', city: 'Berlin' }, stages: [], lineup: [],
+    venue: { id: 'v-alpha', name: 'Club Alpha', city: 'Berlin' }, stages: [], lineup: [],
   }),
 ]
 
@@ -158,12 +158,12 @@ export function mockMfa(event: Parameters<typeof getCookie>[0]): boolean {
 
 /** Mock collective profile (P1.5). */
 export const orgProfile: OrgProfile = {
-  bio: 'Berlin techno nights since 2019.', website_url: 'https://nachtwerk.example', instagram_url: 'https://instagram.com/nachtwerk',
+  bio: 'Berlin techno nights since 2019.', website_url: 'https://collective.example', instagram_url: 'https://social.example/collective',
   soundcloud_url: null, ra_url: null, accent_color: null,
 }
 
 export const mockOrg = (): Organization => ({
-  id: '0190f1d2-7c1a-7a00-9f00-000000000001', name: 'Nachtwerk Collective', slug: 'nachtwerk',
+  id: '0190f1d2-7c1a-7a00-9f00-000000000001', name: 'Example Collective', slug: 'example-collective',
   timezone: 'Europe/Berlin', currency: 'EUR', ...orgProfile,
 })
 
@@ -197,12 +197,12 @@ export const guestLists: ListRow[] = [
 ]
 
 export const allocations: AllocRow[] = [
-  { id: 'al-ben', event_id: 'e-klubnacht', list_id: 'gl-artist', label: 'Ben Klock', submitter_contact: 'tour@agency.example', quota: 6, plus_n_max: 1, deadline: iso(6, -3), requires_approval: false, revoked_at: null },
-  { id: 'al-dasha', event_id: 'e-klubnacht', list_id: 'gl-artist', label: 'Dasha Rush', submitter_contact: '', quota: 4, plus_n_max: 1, deadline: null, requires_approval: true, revoked_at: null },
-  { id: 'al-02-kaiser', event_id: 'e-klubnacht-02', list_id: 'gl-02-artist', label: 'Kaiser', submitter_contact: '', quota: 6, plus_n_max: 1, deadline: null, requires_approval: false, revoked_at: null },
+  { id: 'al-ada', event_id: 'e-klubnacht', list_id: 'gl-artist', label: 'Ada Example', submitter_contact: 'tour@agency.example', quota: 6, plus_n_max: 1, deadline: iso(6, -3), requires_approval: false, revoked_at: null },
+  { id: 'al-mira', event_id: 'e-klubnacht', list_id: 'gl-artist', label: 'Mira Sample', submitter_contact: '', quota: 4, plus_n_max: 1, deadline: null, requires_approval: true, revoked_at: null },
+  { id: 'al-02-kilo', event_id: 'e-klubnacht-02', list_id: 'gl-02-artist', label: 'Kilo Demo', submitter_contact: '', quota: 6, plus_n_max: 1, deadline: null, requires_approval: false, revoked_at: null },
   { id: 'al-02-lena', event_id: 'e-klubnacht-02', list_id: 'gl-02-artist', label: 'Lena W', submitter_contact: '', quota: 4, plus_n_max: 2, deadline: null, requires_approval: false, revoked_at: null },
-  { id: 'al-02-crew', event_id: 'e-klubnacht-02', list_id: 'gl-02-promo', label: 'Nachtwerk street team', submitter_contact: '', quota: 4, plus_n_max: 0, deadline: null, requires_approval: false, revoked_at: iso(-8) },
-  { id: 'al-01-kaiser', event_id: 'e-klubnacht-01', list_id: 'gl-01-artist', label: 'Kaiser', submitter_contact: 'kaiser@agency.example', quota: 6, plus_n_max: 1, deadline: null, requires_approval: false, revoked_at: null },
+  { id: 'al-02-crew', event_id: 'e-klubnacht-02', list_id: 'gl-02-promo', label: 'Street team', submitter_contact: '', quota: 4, plus_n_max: 0, deadline: null, requires_approval: false, revoked_at: iso(-8) },
+  { id: 'al-01-kilo', event_id: 'e-klubnacht-01', list_id: 'gl-01-artist', label: 'Kilo Demo', submitter_contact: 'kilo@agency.example', quota: 6, plus_n_max: 1, deadline: null, requires_approval: false, revoked_at: null },
 ]
 
 const seedGuest = (id: string, event_id: string, list_id: string, allocation_id: string | null, name: string, extra: Partial<Guest> = {}): GuestRow => ({
@@ -211,10 +211,10 @@ const seedGuest = (id: string, event_id: string, list_id: string, allocation_id:
 })
 
 export const guests: GuestRow[] = [
-  seedGuest('g1', 'e-klubnacht', 'gl-artist', 'al-ben', 'Mara Weiss', { plus_n: 1 }),
-  seedGuest('g2', 'e-klubnacht', 'gl-artist', 'al-ben', 'Tomasz Nowak'),
-  seedGuest('g3', 'e-klubnacht', 'gl-artist', 'al-dasha', 'Ines Duarte', { plus_n: 1, status: 'pending', source: 'paste' }),
-  seedGuest('g4', 'e-klubnacht', 'gl-artist', 'al-dasha', 'Kofi Mensah', { status: 'pending', source: 'paste' }),
+  seedGuest('g1', 'e-klubnacht', 'gl-artist', 'al-ada', 'Mara Weiss', { plus_n: 1 }),
+  seedGuest('g2', 'e-klubnacht', 'gl-artist', 'al-ada', 'Tomasz Nowak'),
+  seedGuest('g3', 'e-klubnacht', 'gl-artist', 'al-mira', 'Ines Duarte', { plus_n: 1, status: 'pending', source: 'paste' }),
+  seedGuest('g4', 'e-klubnacht', 'gl-artist', 'al-mira', 'Kofi Mensah', { status: 'pending', source: 'paste' }),
   seedGuest('g5', 'e-klubnacht', 'gl-comp', null, 'Lena Vogt', { status: 'waitlist' }),
   seedGuest('g6', 'e-klubnacht', 'gl-comp', null, 'Sam Oduya', { status: 'invited', note: 'plus-one TBC' }),
   seedGuest('g7', 'e-klubnacht', 'gl-comp', null, 'Juno Park', { status: 'declined' }),
@@ -222,9 +222,9 @@ export const guests: GuestRow[] = [
   seedGuest('g9', 'e-klubnacht', 'gl-industry', null, 'Rafael Ortiz', { email: 'rafael@press.example', status: 'invited' }),
   seedGuest('g10', 'e-warehouse', 'gl-wh-comp', null, 'Noor Haddad', { plus_n: 1 }),
   seedGuest('g11', 'e-warehouse', 'gl-wh-comp', null, 'Emil Sørensen'),
-  seedGuest('g02-1', 'e-klubnacht-02', 'gl-02-artist', 'al-02-kaiser', 'Pia Lorenz', { plus_n: 1 }),
-  seedGuest('g02-2', 'e-klubnacht-02', 'gl-02-artist', 'al-02-kaiser', 'Otto Brandl'),
-  seedGuest('g02-3', 'e-klubnacht-02', 'gl-02-artist', 'al-02-kaiser', 'Yusuf Demir', { plus_n: 1 }),
+  seedGuest('g02-1', 'e-klubnacht-02', 'gl-02-artist', 'al-02-kilo', 'Pia Lorenz', { plus_n: 1 }),
+  seedGuest('g02-2', 'e-klubnacht-02', 'gl-02-artist', 'al-02-kilo', 'Otto Brandl'),
+  seedGuest('g02-3', 'e-klubnacht-02', 'gl-02-artist', 'al-02-kilo', 'Yusuf Demir', { plus_n: 1 }),
   seedGuest('g02-4', 'e-klubnacht-02', 'gl-02-artist', 'al-02-lena', 'Carla Mendes', { plus_n: 2 }),
   seedGuest('g02-5', 'e-klubnacht-02', 'gl-02-artist', 'al-02-lena', 'Finn Olsen'),
   seedGuest('g02-6', 'e-klubnacht-02', 'gl-02-comp', null, 'Greta Holm', { plus_n: 1 }),
@@ -232,8 +232,8 @@ export const guests: GuestRow[] = [
   seedGuest('g02-8', 'e-klubnacht-02', 'gl-02-comp', null, 'Ravi Nair'),
   seedGuest('g02-9', 'e-klubnacht-02', 'gl-02-promo', 'al-02-crew', 'Mei Chen'),
   // Erased at start-up (see seedPurged): only list, +N, status and check-ins remain.
-  seedGuest('g01-1', 'e-klubnacht-01', 'gl-01-artist', 'al-01-kaiser', 'Anna Roth', { plus_n: 1 }),
-  seedGuest('g01-2', 'e-klubnacht-01', 'gl-01-artist', 'al-01-kaiser', 'Ben Adler'),
+  seedGuest('g01-1', 'e-klubnacht-01', 'gl-01-artist', 'al-01-kilo', 'Anna Roth', { plus_n: 1 }),
+  seedGuest('g01-2', 'e-klubnacht-01', 'gl-01-artist', 'al-01-kilo', 'Ben Adler'),
   seedGuest('g01-3', 'e-klubnacht-01', 'gl-01-industry', null, 'Clara Stein', { email: 'clara@label.example', note: 'label A&R' }),
   seedGuest('g01-4', 'e-klubnacht-01', 'gl-01-industry', null, 'Dario Conti', { email: 'dario@press.example', status: 'declined' }),
 ]
@@ -1507,7 +1507,7 @@ export function deleteAudienceSegment(id: string) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** The mock member the offers are sent from (ReplyTo, OFFER-06). */
-const MOCK_MEMBER = { name: 'Nachtwerk Bookings', email: 'bookings@nachtwerk.example' }
+const MOCK_MEMBER = { name: 'Example Bookings', email: 'bookings@collective.example' }
 /** OUTREACH_MAX_PER_DAY (default 50). */
 const OUTREACH_MAX_PER_DAY = 50
 
@@ -1534,10 +1534,10 @@ If you'd rather not hear from us, reply "stop" and we'll remove you.
 
 const talentRows: TalentContact[] = [
   { id: 'tc-nadia', name: 'Nadia Kova', email: 'nadia@kovadjs.example', phone: '', has_email: true, city: 'Berlin', country: 'DE', genres: ['techno', 'hard techno'], source: 'past_gig', notes: 'Played Klubnacht 02 — reliable, no drama.', created_at: iso(-8), updated_at: iso(-8) },
-  { id: 'tc-omar', name: 'Omar Reyes', email: 'omar@reyes.example', phone: '+49 30 555 0142', has_email: true, city: 'Berlin', country: 'DE', genres: ['house', 'techno'], source: 'referral', notes: 'Warm intro from Ben Klock.', created_at: iso(-6), updated_at: iso(-6) },
+  { id: 'tc-omar', name: 'Omar Reyes', email: 'omar@reyes.example', phone: '+49 30 23125 142', has_email: true, city: 'Berlin', country: 'DE', genres: ['house', 'techno'], source: 'referral', notes: 'Warm intro from Ada Example.', created_at: iso(-6), updated_at: iso(-6) },
   { id: 'tc-june', name: 'June Park', email: 'june@park.example', phone: '', has_email: true, city: 'Berlin', country: 'DE', genres: ['techno'], source: 'manual', notes: '', created_at: iso(-4), updated_at: iso(-4) },
   // No email on file: matchable, never sendable (OFFER-10).
-  { id: 'tc-lena', name: 'Lena W', email: '', phone: '+49 30 555 0177', has_email: false, city: 'Berlin', country: 'DE', genres: ['techno', 'acid'], source: 'past_gig', notes: 'Ask for an email at the door.', created_at: iso(-2), updated_at: iso(-2) },
+  { id: 'tc-lena', name: 'Lena W', email: '', phone: '+49 30 23125 177', has_email: false, city: 'Berlin', country: 'DE', genres: ['techno', 'acid'], source: 'past_gig', notes: 'Ask for an email at the door.', created_at: iso(-2), updated_at: iso(-2) },
   // Hamburg: never matches the Berlin events (match is by event city).
   { id: 'tc-finn', name: 'Finn Okafor', email: 'finn@okafor.example', phone: '', has_email: true, city: 'Hamburg', country: 'DE', genres: ['techno'], source: 'manual', notes: 'Travels for the right gig.', created_at: iso(-1), updated_at: iso(-1) },
 ]
@@ -1849,4 +1849,13 @@ export function deleteSuppression(id: string): void {
   const i = suppressionRows.findIndex(s => s.id === id)
   if (i < 0) throw guestErr(404, { error: 'not_found' })
   suppressionRows.splice(i, 1)
+}
+
+// ---------------------------------------------------------------- browser demo
+
+/** Everything the browser demo saves between visits (app/demo/backend.ts). Door sessions are left out: the demo has no door app. */
+export const mockState = {
+  venues, events, orgProfile, orgPrivacy, standingLists, guestLists, allocations, guests, ticketTypes, orders, positions,
+  doorDevices, doorPins, checkinRows, counterRows, eventPurges, audienceContactRows, audienceSegmentRows,
+  talentRows, openSlotRows, outreachTemplateRows, outreachRequestRows, suppressionRows,
 }

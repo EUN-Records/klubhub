@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/klubhub/dj/api/internal/platform/tenantdb"
 	"github.com/minio/minio-go/v7"
 )
 
@@ -89,13 +90,14 @@ func (s *uploadStorageStub) PresignedGetObject(_ context.Context, _, key string,
 }
 
 type artworkFetchStub struct {
+	ctx  context.Context // read it after done is closed
 	done chan struct{}
 	once sync.Once
 }
 
 func newArtworkFetchStub() *artworkFetchStub { return &artworkFetchStub{done: make(chan struct{})} }
-func (a *artworkFetchStub) FetchAll(context.Context, []Track) {
-	a.once.Do(func() { close(a.done) })
+func (a *artworkFetchStub) FetchAll(ctx context.Context, _ []Track) {
+	a.once.Do(func() { a.ctx = ctx; close(a.done) })
 }
 
 func sampleTSV(t *testing.T) []byte {
@@ -146,7 +148,10 @@ func TestUpload_SuccessStoresFileAndAssignsTrackIDs(t *testing.T) {
 	art := newArtworkFetchStub()
 	svc := NewService(repo, store, art, ServiceConfig{StorageBucket: "klubhub", MaxUploadBytes: 10 << 20})
 
-	tl, tracks, _, err := svc.Upload(context.Background(), "set.txt", body, int64(len(body)))
+	tenant := uuid.New()
+	ctx, cancel := context.WithCancel(tenantdb.ContextWithTenant(context.Background(), tenant))
+	tl, tracks, _, err := svc.Upload(ctx, "set.txt", body, int64(len(body)))
+	cancel() // the request is over
 	if err != nil {
 		t.Fatalf("Upload failed: %v", err)
 	}
@@ -181,9 +186,13 @@ func TestUpload_SuccessStoresFileAndAssignsTrackIDs(t *testing.T) {
 		t.Errorf("repo.Create got %+v, want the returned tracklist", repo.created)
 	}
 
-	// Artwork fetch kicked off asynchronously.
+	// Artwork fetch kicked off asynchronously, for the same tenant and not
+	// cancelled with the request.
 	select {
 	case <-art.done:
+		if got, _ := tenantdb.TenantFromContext(art.ctx); got != tenant || art.ctx.Err() != nil {
+			t.Errorf("artwork fetch has tenant %v and err %v, want %v and none", got, art.ctx.Err(), tenant)
+		}
 	case <-time.After(2 * time.Second):
 		t.Error("artwork FetchAll was not triggered")
 	}

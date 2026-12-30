@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { defineNuxtConfig } from 'nuxt/config'
+import demoMocks from './demo-vite-plugin.mjs'
 
 // KlubHub Promoter — admin UI for promoters, collectives and organisers.
 //
@@ -11,7 +12,19 @@ import { defineNuxtConfig } from 'nuxt/config'
 //
 // Self-hosted Promoter is a private, admin-only tool (plan D2): public
 // event pages, RSVP and submission links are a SaaS surface.
-if (process.env.NODE_ENV === 'production' && !process.env.NUXT_PUBLIC_API_BASE) {
+// Browser-only demo build (docs/DEMO.md): `NUXT_DEMO=1 nuxi generate`. A
+// static SPA that runs the mock handlers in the browser: no Go API, no Nitro
+// server. NUXT_APP_BASE_URL overrides the /demo/promoter/ base locally.
+const isDemo = process.env.NUXT_DEMO === '1' || process.env.NUXT_DEMO === 'true'
+const demoBaseURL = process.env.NUXT_APP_BASE_URL || '/demo/promoter/'
+// Prerendered as SPA shells so direct links work on static hosting. Other
+// paths (one event, one venue) come back through the site's 404.html.
+const DEMO_ROUTES = [
+  '/', '/events', '/events/new', '/venues', '/venues/new', '/guests', '/ban-list', '/door', '/audience', '/campaigns', '/bookings',
+  '/settings', '/account/security', '/now', '/login',
+]
+
+if (process.env.NODE_ENV === 'production' && !process.env.NUXT_PUBLIC_API_BASE && !isDemo) {
   throw new Error(
     'Refusing to build a production Nuxt image without NUXT_PUBLIC_API_BASE. ' +
       'Set it to the Go promoter API base (e.g. http://127.0.0.1:8081).',
@@ -24,7 +37,20 @@ export default defineNuxtConfig({
   // Kinetic HUD design system (absolute file path; see apps/dj/nuxt.config.ts).
   extends: [fileURLToPath(new URL('../../libs/ui/nuxt.config.ts', import.meta.url))],
   workspaceDir: '../../',
-  modules: ['@pinia/nuxt', 'nuxt-security', 'nuxt-nats'],
+  // The static demo has no server to send headers from or to connect to NATS.
+  modules: isDemo ? ['@pinia/nuxt'] : ['@pinia/nuxt', 'nuxt-security', 'nuxt-nats'],
+  hooks: {
+    // Decided at build time, so no runtime setting can bring the demo code
+    // or the mocks into a normal build.
+    'app:resolve'(app) {
+      if (!isDemo) app.plugins = app.plugins.filter(plugin => !plugin.src.endsWith('/plugins/00.demo.client.ts'))
+    },
+    // The door app needs a camera, a service worker and a second phone.
+    'pages:extend'(pages) {
+      const door = pages.find(page => page.path === '/door')
+      if (isDemo && door) door.file = fileURLToPath(new URL('./app/demo/DoorPage.vue', import.meta.url))
+    },
+  },
   devtools: { enabled: true },
   devServer: {
     host: 'localhost',
@@ -49,7 +75,7 @@ export default defineNuxtConfig({
   css: ['~/assets/css/styles.css'],
   // jsQR is imported lazily by the door scanner; pre-bundle it so the dev
   // server does not re-optimise (and reload the page) on first use.
-  vite: { optimizeDeps: { include: ['jsqr'] } },
+  vite: { optimizeDeps: { include: ['jsqr'] }, plugins: isDemo ? [demoMocks()] : [] },
 
   // Security headers and rate limits (pattern from OpenSchild's config).
   // CSP keeps nuxt-security's defaults: per-request nonce on inline scripts
@@ -89,11 +115,13 @@ export default defineNuxtConfig({
     '/api/v1/door/pair': {
       security: { rateLimiter: isProd ? { tokensPerInterval: 10, interval: 60000 } : false },
     },
-    ...(process.env.NUXT_PUBLIC_API_BASE
+    ...(process.env.NUXT_PUBLIC_API_BASE && !isDemo
       ? { '/api/v1/**': { proxy: process.env.NUXT_PUBLIC_API_BASE + '/api/v1/**' } }
       : {}),
   },
-  nitro: process.env.NUXT_PUBLIC_API_BASE
+  nitro: isDemo
+    ? { prerender: { crawlLinks: false, routes: DEMO_ROUTES }, output: { dir: '.output-demo' } }
+    : process.env.NUXT_PUBLIC_API_BASE
     ? {
         devProxy: {
           '/api/v1': {
@@ -108,4 +136,24 @@ export default defineNuxtConfig({
     // Server-only. Nothing secret-bearing may go under `public`.
     public: {},
   },
+  ...(isDemo
+    ? {
+        ssr: false,
+        // Separate build dir and an empty server dir, as in apps/dj.
+        buildDir: '.nuxt-demo',
+        serverDir: '.demo-no-server',
+        app: {
+          baseURL: demoBaseURL,
+          head: {
+            meta: [{ name: 'robots', content: 'noindex' }],
+            link: [{ rel: 'icon', href: `${demoBaseURL}favicon.ico` }],
+            // Set by apps/site/public/404.html: restore the address before the router reads it.
+            script: [{
+              innerHTML: `try{var p=sessionStorage.getItem('klubhub-demo-path');sessionStorage.removeItem('klubhub-demo-path');if(p&&p.indexOf('${demoBaseURL}')===0)history.replaceState(null,'',p)}catch(e){}`,
+              tagPosition: 'head' as const,
+            }],
+          },
+        },
+      }
+    : {}),
 })

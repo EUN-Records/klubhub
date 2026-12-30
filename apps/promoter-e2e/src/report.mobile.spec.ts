@@ -20,7 +20,7 @@ test.describe('post-event report (mobile)', () => {
 
     await page.getByRole('button', { name: 'SHOW AS TABLE' }).click();
     await expect(page.getByTestId('curve-table')).toBeVisible();
-    const listBack = page.getByRole('button', { name: 'List back CSV for Kaiser' });
+    const listBack = page.getByRole('button', { name: 'List back CSV for Kilo Demo' });
     await listBack.scrollIntoViewIfNeeded();
     await expect(listBack).toBeInViewport();
     const box = await listBack.boundingBox();

@@ -6,6 +6,21 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Releases: EDIT and DELETE on a release's page. The form for a new release now
+  has every field as well: label, distributor, format and notes. The page shows
+  those details.
+- Demo: a release's page works, with status, deadlines, links and checklist.
+  Until now it only showed RETRY.
+- Demo: KlubHub Promoter has a browser demo too, at
+  https://klubhub.io/demo/promoter/. The door app is not part of it.
+
+### Changed
+
+- The sample data of the Promoter dev server uses invented names only.
+- klubhub.io lists the KlubHub Promoter features one by one, like KlubHub DJ.
+
 ## [1.5.2] - 2026-12-30
 
 ### Upgrade notes

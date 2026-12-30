@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { initTheme, theme } = useTheme()
+const { isDemo, reset } = useDemo()
 
 // Same theme bootstrap as KlubHub DJ: the inline script avoids a flash of the
 // wrong theme; the reactive htmlAttrs keep data-theme in sync after hydration.
@@ -41,6 +42,7 @@ function handleError(error: Error) {
 
     <div class="flex-1 flex flex-col min-h-dvh overflow-hidden pb-16 lg:pb-0" style="position:relative;z-index:1;">
       <TheMobileHeader />
+      <KhDemoBanner v-if="isDemo" @reset="reset" />
 
       <NuxtErrorBoundary @error="handleError">
         <NuxtPage />

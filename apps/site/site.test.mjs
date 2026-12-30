@@ -63,14 +63,31 @@ test('local links resolve and section IDs are unique', async () => {
   }
 });
 
-test('links to the browser demo, which stays out of the sitemap', async () => {
+test('links to the browser demos, which stay out of the sitemap', async () => {
   const html = await read('index.html');
   // Hero actions and the KlubHub DJ panel (next to "Get started").
   const links = html.match(/href="https:\/\/klubhub\.io\/demo\/"/g) ?? [];
   assert.ok(links.length >= 2, `expected two demo links, found ${links.length}`);
   assert.match(html, /Try the demo/);
+  assert.match(html, /href="https:\/\/klubhub\.io\/demo\/promoter\/"/);
   // The demo is noindex (docs/DEMO.md), so it is not listed for crawlers.
   assert.doesNotMatch(await read('sitemap.xml'), /\/demo\//);
+});
+
+test('the 404 page sends Promoter demo links back into the demo, and nothing else', async () => {
+  const html = await read('404.html');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const visit = (pathname) => {
+    const saved = {};
+    let to = null;
+    new Function('location', 'sessionStorage', script)(
+      { pathname, search: '?a=1', hash: '', replace: (url) => { to = url; } },
+      { setItem: (key, value) => { saved[key] = value; } },
+    );
+    return { to, path: saved['klubhub-demo-path'] };
+  };
+  assert.deepEqual(visit('/demo/promoter/events/e-1/guests'), { to: '/demo/promoter/', path: '/demo/promoter/events/e-1/guests?a=1' });
+  assert.deepEqual(visit('/nothing-here'), { to: null, path: undefined });
 });
 
 test('uses application design tokens and ships all local fonts', async () => {
@@ -100,7 +117,7 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   for (const feature of [
     'Tracklist artwork', 'Social scheduling', 'Press kits',
     'Gig tracking', 'Rider templates', 'Booking outreach', 'Invoices and agreements', 'E-invoices',
-    'Expenses and receipts', 'Resident Advisor import',
+    'Expenses and receipts', 'Resident Advisor import', 'Release planner',
   ]) {
     assert.ok(html.includes(feature), feature);
   }
@@ -112,7 +129,7 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   // The business model is stated: own data and legal duties are free.
   assert.match(html, /your own data, and anything the law asks of you[^.]*is free/);
   // Shipped features are not listed as still to come.
-  assert.doesNotMatch(html, /Rider templates, release planning/);
+  assert.doesNotMatch(html, /Rider templates, release planning|ships in the next release/);
   // Only tracklist sources the parser really reads are claimed.
   assert.doesNotMatch(html, /1001/);
   assert.match(html, /Rekordbox history export/);
@@ -124,6 +141,22 @@ test('lists the shipped KlubHub DJ modules and the editions', async () => {
   assert.match(html, /EN 16931/);
   assert.match(html, /Invoicing also covers the US/);
   assert.doesNotMatch(html, /US e-invoice|USA e-invoice|United States e-invoice/i);
+});
+
+test('lists the KlubHub Promoter modules the same way, as a preview', async () => {
+  const html = await read('index.html');
+  const panel = html.match(/<article id="promoter"[\s\S]*?<\/article>/)[0];
+  for (const feature of [
+    'Events and lineups', 'Venue book', 'Guest lists', 'Ticket import', 'Door app', 'Event report',
+    'Announcement pack', 'Audience list', 'Booking offers', 'Sealed ban list', 'Guest privacy',
+  ]) {
+    assert.ok(panel.includes(`</span>${feature}</dt>`), feature);
+  }
+  assert.match(panel, /SELF-HOSTING PREVIEW/);
+  // Claimed with their limits.
+  assert.match(panel, /only where your provider permits it/);
+  assert.match(panel, /Not part of the browser demo/);
+  assert.match(html, /<a class="signal-next" href="#promoter">/);
 });
 
 // Prices in the business plan are hypotheses that no customer has been asked

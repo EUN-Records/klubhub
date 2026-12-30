@@ -45,29 +45,40 @@ func (r *Repository) GetAccount(ctx context.Context) (*SocialAccount, error) {
 	return &a, nil
 }
 
-// UpsertAccount inserts or updates a social account (keyed by platform).
+// UpsertAccount inserts or updates a social account (keyed by platform). It
+// does not name the unique key in ON CONFLICT (see epk.UpsertContent).
 func (r *Repository) UpsertAccount(ctx context.Context, acc SocialAccount) (*SocialAccount, error) {
 	var result SocialAccount
-	err := r.pool.QueryRow(ctx, `
-		INSERT INTO social_accounts
-			(platform, account_name, ig_user_id, access_token, token_expiry, status, user_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		ON CONFLICT (platform) DO UPDATE
-			SET account_name = EXCLUDED.account_name,
-			    ig_user_id   = EXCLUDED.ig_user_id,
-			    access_token = EXCLUDED.access_token,
-			    token_expiry = EXCLUDED.token_expiry,
-			    status       = EXCLUDED.status,
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO social_accounts
+				(platform, account_name, ig_user_id, access_token, token_expiry, status, user_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			ON CONFLICT DO NOTHING`,
+			acc.Platform, acc.AccountName, acc.IgUserID, acc.AccessToken,
+			acc.TokenExpiry, acc.Status, acc.UserID,
+		); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `
+			UPDATE social_accounts
+			SET account_name = $2,
+			    ig_user_id   = $3,
+			    access_token = $4,
+			    token_expiry = $5,
+			    status       = $6,
 			    updated_at   = NOW()
-		RETURNING id, platform, account_name, ig_user_id, access_token,
-		          token_expiry, status, user_id, created_at, updated_at`,
-		acc.Platform, acc.AccountName, acc.IgUserID, acc.AccessToken,
-		acc.TokenExpiry, acc.Status, acc.UserID,
-	).Scan(
-		&result.ID, &result.Platform, &result.AccountName, &result.IgUserID,
-		&result.AccessToken, &result.TokenExpiry, &result.Status, &result.UserID,
-		&result.CreatedAt, &result.UpdatedAt,
-	)
+			WHERE platform = $1
+			RETURNING id, platform, account_name, ig_user_id, access_token,
+			          token_expiry, status, user_id, created_at, updated_at`,
+			acc.Platform, acc.AccountName, acc.IgUserID, acc.AccessToken,
+			acc.TokenExpiry, acc.Status,
+		).Scan(
+			&result.ID, &result.Platform, &result.AccountName, &result.IgUserID,
+			&result.AccessToken, &result.TokenExpiry, &result.Status, &result.UserID,
+			&result.CreatedAt, &result.UpdatedAt,
+		)
+	})
 	if err != nil {
 		return nil, err
 	}

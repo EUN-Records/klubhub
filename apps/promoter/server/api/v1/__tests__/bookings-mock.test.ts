@@ -120,14 +120,14 @@ describe('bookings mock (dev API mirror)', () => {
     expect(sent.status).toBe('sent')
     expect(sent.to_email).toBe('nadia@kovadjs.example')
     expect(sent.subject).toContain('Klubnacht 03')
-    expect(sent.body).toContain('Venue: Tresor.West')
+    expect(sent.body).toContain('Venue: Club Alpha')
     expect(sent.body).toContain('Hi Nadia Kova,')
     expect(sent.body).not.toContain('{{')
 
     // Secret event before the reveal: {{venue}} renders empty.
     const secret = sendOffer({ talent_contact_id: 'tc-omar', open_slot_id: 'os-ware' })
     expect(secret.body).toContain('Venue: \n')
-    expect(secret.body).not.toContain('Tresor.West')
+    expect(secret.body).not.toContain('Club Alpha')
 
     // Per-request overrides replace the template copy before rendering.
     const custom = sendOffer({ talent_contact_id: 'tc-omar', open_slot_id: 'os-ware', subject: 'Custom {{event_name}}', body: 'Custom body' })

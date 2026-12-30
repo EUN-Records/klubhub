@@ -7,6 +7,7 @@ useHead({ title: 'Sign in' })
 
 const route = useRoute()
 const session = useSessionStore()
+const { isDemo } = useDemo()
 
 const email = ref('')
 const password = ref('')
@@ -51,6 +52,7 @@ async function submit() {
       <p v-if="why" class="glass" style="padding:10px 14px;margin:0;font-size:13px;border-left:3px solid var(--color-tertiary);" data-testid="login-why">
         {{ why }}
       </p>
+      <p v-if="isDemo" style="margin:0;font-size:13px;">This is the demo: any email and password will sign you in.</p>
       <label class="block">
         <span class="section-lbl">EMAIL</span>
         <input v-model="email" class="hud-input" type="email" name="email" autocomplete="username" required :disabled="needTotp">

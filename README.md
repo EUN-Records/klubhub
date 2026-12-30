@@ -54,7 +54,7 @@ You get:
 | 4 | **Gig Tracker** | ✅ Complete | CRUD, status / payment workflows, venue & contact database, iCal feed, booking confirmation PDF |
 | 4.5 | **Rider Templates** | ✅ Shipped (v1.2.0) | Named tech/hospitality rider templates (technical, hospitality, backline, notes) attached to gigs as per-gig copies with overrides, autosave, optimistic-concurrency conflict handling, PDF export |
 | 5 | **Finance Tracker** | ✅ Shipped (Phase 5) | Income & expense ledger (multi-currency, no auto-conversion), per-gig / per-month / per-year P&L, gig-linked auto-income on `payment_status → paid`, persistent reconciliation prompts when a gig fee/currency changes or the gig reverts from paid, in-app dialogs for FIN-04 / FIN-05, plus invoices (draft → issued → paid), deposits + partial payments, event agreements with signing workflow, EU/US-ready invoicing (customer details, VAT treatment incl. reverse charge, credit notes, artist withholding), PDF invoice rendering ([go-pdf/fpdf](https://codeberg.org/go-pdf/fpdf)), transactional email via [Plunk](https://github.com/useplunk/plunk) (hosted or self-hosted). **v1.2.0 adds** EN 16931 invoice fields and editable lines, invoice/credit-note PDF download, **Factur-X (ZUGFeRD) and XRechnung e-invoice export** checked against the EN 16931 and XRechnung rules before it is returned, an immutable archive of issued documents (PDF, XML, validation report), send-by-email with attachments, German legal notes, and receipts on expenses. **Tax / VAT calculation is explicitly not implemented (FIN-10).** See [`docs/INVOICING.md`](./docs/INVOICING.md), [`docs/release-notes/v1.2.0.md`](./docs/release-notes/v1.2.0.md) and [`docs/release-notes/v1.1.0-phase5.md`](./docs/release-notes/v1.1.0-phase5.md). |
-| 6 | **Release Planner** | 🔜 Planned | Release status workflow, promo checklist, deadline tracking |
+| 6 | **Release Planner** | ✅ Shipped (v1.4.0) | Release status workflow, deadlines that flag when overdue, platform links, promo checklist with a reusable default, timeline |
 | 7 | **Tour Manager** | 🔜 Planned | Tour groups, per-stop logistics, budget aggregation |
 | 8 | **Unified Dashboard** | 🔜 Planned | Cross-module overview, career analytics |
 | 9 | **Production Hardening** | ✅ Complete | arm64 images on GHCR, hardened compose, OAuth state, body caps, secrets via Docker `secrets:` block, restore drill |
@@ -74,7 +74,7 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for what hardened between the last feature 
 
 ## Quick start
 
-Not ready to install anything? **[Try the browser-only demo](https://klubhub.io/demo/)** — the real app with fictional sample data, running entirely client-side. Nothing you enter leaves your browser. See [`docs/DEMO.md`](./docs/DEMO.md).
+Not ready to install anything? **[Try the browser-only demo](https://klubhub.io/demo/)** — the real app with fictional sample data, running entirely client-side. Nothing you enter leaves your browser. KlubHub Promoter has [its own demo](https://klubhub.io/demo/promoter/). See [`docs/DEMO.md`](./docs/DEMO.md).
 
 Choose a mode. The [canonical setup guide](./docs/SELF-HOSTING.md) covers prerequisites, first startup, networking, and safe upgrades. The [production runbook](./docs/PRODUCTION.md) is the agent-focused operator reference for verify, upgrade, rotate, and troubleshoot.
 
@@ -270,7 +270,7 @@ The full v1 release plan lives in [`docs/v1-release-plan.md`](./docs/v1-release-
 At a glance:
 
 - **Now:** v1.5.2 — security fixes; v1.5.1 starts on Linux when installed as root; v1.5.0 brought fixes for lost work, wrong money totals, e-invoices on ARM servers and cover art, calendar links you can replace, and a sturdier Promoter door (preview); v1.4.0 brought the Phase 6 Release Planner (releases with deadlines, platform links and a promo checklist), Promoter campaign email (preview, off until you attest your provider allows it), images at `ghcr.io/eun-records`, and the groundwork for several DJs per install; v1.3.1 brought Phase 4.10 availability and booking outreach (sends off until you attest your email provider allows it), `./klubhub update` with backup and `rollback`, and DJ images built for both amd64 and arm64; v1.2.0 completed Phase 4.5 Rider Templates and Phase 5 Finance
-- **Next:** Phase 6 (Release Planner) → 7 (Tour Manager) → 8 (Unified Dashboard)
+- **Next:** Phase 7 (Tour Manager) → 8 (Unified Dashboard)
 - **Later:** US market — US-compatible e-invoicing (UBL) and payee tax forms (W-9, 1099-NEC, W-8BEN withholding, 1042-S); scope in [the invoicing doc](./docs/INVOICING.md)
 
 Per-phase status is tracked in [`CHANGELOG.md`](./CHANGELOG.md) and the

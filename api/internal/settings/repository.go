@@ -34,6 +34,7 @@ func (r *Repository) GetOrCreate(ctx context.Context) (*UserSettings, error) {
 	// Insert with defaults; DB defaults handle everything we need.
 	const insertSQL = `
 		INSERT INTO user_settings DEFAULT VALUES
+		ON CONFLICT DO NOTHING
 		RETURNING id, dj_name, logo_path, default_colors, default_template,
 		          visible_fields, social_links, bio_short, bio_long,
 		          contact_info, invoice_prefix, created_at, updated_at, deleted_at`
@@ -42,7 +43,11 @@ func (r *Repository) GetOrCreate(ctx context.Context) (*UserSettings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return scanOne(rows)
+	us, err = scanOne(rows)
+	if err == pgx.ErrNoRows { // another request just created it
+		return r.Get(ctx)
+	}
+	return us, err
 }
 
 // Get returns the active user_settings row or ErrNotFound if none exists.
