@@ -20,6 +20,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - The sample data of the Promoter dev server uses invented names only.
 - klubhub.io lists the KlubHub Promoter features one by one, like KlubHub DJ.
+
+## [1.5.2] - 2026-12-30
+
+### Upgrade notes
+
+- Security fixes only. There are no migrations, and `./klubhub rollback` goes
+  back to `v1.5.1`.
+- Two things the update cannot do for you: protect older archives of
+  `scripts/backup.sh`, and add a login to a proxy that has none
+  ([release notes](docs/release-notes/v1.5.2.md#what-you-need-to-do)).
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.5.2`.
+
+### Changed
+
 - Promoter: the audience list loads 500 contacts at a time, with LOAD MORE.
 
 ### Security
