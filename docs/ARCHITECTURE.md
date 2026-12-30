@@ -383,7 +383,7 @@ Retry logic follows NFR-102: 1min / 5min / 15min backoff. After 3 failures → `
 
 ```
 ┌─────────────────┐
-│  user_settings  │  (singleton)
+│  user_settings  │  (one per tenant)
 │─────────────────│
 │ id (UUID PK)    │
 │ dj_name         │
