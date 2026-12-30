@@ -37,7 +37,8 @@ directly; moving them all to that style is a rewrite.
    invoice numbers, social accounts, template names). Done: contacts and venues
    (migration 042); billing profile, invoices, payments and finance entries
    (043); stored documents, sent emails and agreements (044); outreach slots,
-   templates, sent log and suppressions (045); tracklists and tracks (047).
+   templates, sent log and suppressions (045); tracklists and tracks (047);
+   rider templates and gig riders (048).
 3. Object storage keys, encryption keys and background workers per tenant.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
    fallback and with a login role that is not a superuser.
