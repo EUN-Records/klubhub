@@ -61,8 +61,9 @@ You get:
 
 > **Note — architecture:** KlubHub DJ tags up to `v1.2.0` are `linux/arm64`
 > only; later tags are built natively for `linux/amd64` and `linux/arm64`
-> (see [container-images.md](./docs/container-images.md#architecture)). The
-> installer still runs the DJ image through arm64 emulation on x86. KlubHub
+> (see [container-images.md](./docs/container-images.md#architecture)). On
+> x86 the installer runs those natively and uses arm64 emulation only for the
+> older arm64-only tags. KlubHub
 > Promoter's image is built natively for both `linux/amd64` and
 > `linux/arm64`.
 

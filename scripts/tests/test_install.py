@@ -475,6 +475,42 @@ echo "TAG=$DJ_TAG"'''))
         self.assertIn('TAG=sha-abc1234', r.stdout)
 
 
+class DjPlatformTests(unittest.TestCase):
+    """x86 runs DJ natively when the tag has amd64; older arm64-only tags fall
+    back to emulation. arm64 hosts are left alone."""
+
+    def run_platform(self, arch, has_amd64, emulation_works=True):
+        sb = Sandbox(self)
+        (sb.dir / '.local').mkdir(parents=True)
+        (sb.dir / '.local' / 'dj.env').write_text('API_PORT=8080\n')
+        sb.stub('docker', 'exit 0\n' if emulation_works else 'exit 1\n')
+        r = sb.bash(sourced(f'''DIR="{sb.dir}"; DOCKER_ARCH={arch}; DJ_TAG=v9.9.9; EMULATE=0; YES=1; TTY=""
+image_has_amd64() {{ {'true' if has_amd64 else 'false'}; }}
+dj_platform'''))
+        return r, read_env(sb.dir / '.local' / 'dj.env')
+
+    def test_x86_with_amd64_image_runs_natively(self):
+        r, env = self.run_platform('amd64', has_amd64=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(env['APP_PLATFORM'], 'linux/amd64')
+
+    def test_x86_with_arm64_only_tag_uses_emulation(self):
+        r, env = self.run_platform('x86_64', has_amd64=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(env['APP_PLATFORM'], 'linux/arm64')
+        self.assertIn('emulation', r.stdout + r.stderr)
+
+    def test_x86_arm64_only_tag_without_emulation_stops(self):
+        r, _ = self.run_platform('amd64', has_amd64=False, emulation_works=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('v1.3.1 or later', r.stderr)
+
+    def test_arm64_host_is_left_alone(self):
+        r, env = self.run_platform('arm64', has_amd64=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('APP_PLATFORM', env)
+
+
 class WriteSettingsTests(unittest.TestCase):
     PREV = '''KLUBHUB_REF=main
 KLUBHUB_COMMIT=aaa111bbb
