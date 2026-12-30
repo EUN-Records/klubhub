@@ -6,11 +6,21 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-30
+
+### Upgrade notes
+
+- Only the setup scripts change. There are no migrations, and
+  `./klubhub rollback` to `v1.5.0` works.
+- If your install on Linux never started, run the install command again with the
+  same folder ([release notes](docs/release-notes/v1.5.1.md#if-your-install-never-started)).
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.5.1`.
+
 ### Fixed
 
 - On Linux, KlubHub DJ and Promoter start when they are installed as root or as
   any user other than uid 1000. Until now their containers could not read their
-  own secrets. Updating repairs existing installs.
+  own secrets.
 
 ## [1.5.0] - 2026-12-30
 
