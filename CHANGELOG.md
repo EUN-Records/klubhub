@@ -6,6 +6,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On Linux, KlubHub DJ and Promoter start when they are installed as root or as
+  any user other than uid 1000. Until now their containers could not read their
+  own secrets. Updating repairs existing installs.
+
 ## [1.5.0] - 2026-12-30
 
 ### Upgrade notes

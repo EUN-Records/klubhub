@@ -52,5 +52,10 @@ else
     infra/promoter/nats/generate-creds.sh --out-dir "$DIR/nats"
 fi
 
+# The container runs as uid 1000 and sees these files with their host owner and
+# mode, so on Linux it can't read a 0600 file of another user, such as root.
+# "$DIR" is 0700: no other user of this machine can reach them.
+chmod 644 "$DIR"/{app_db_password,relay_db_password,migrate_database_url,database_url,relay_database_url,kek,kek_id} "$DIR"/nats/*.creds
+
 echo
 echo "Done. Back up $DIR/kek and $DIR/kek_id offline before storing any data."

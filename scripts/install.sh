@@ -579,6 +579,10 @@ install_promoter() {
   valid_url "Promoter URL" "$ORIGIN"
 
   if [[ -e "$DIR/.local/promoter/secrets/nats/auth.conf" ]]; then
+    # Installs up to v1.5.0 left these unreadable for the container (see
+    # scripts/promoter-secrets.sh).
+    (cd "$DIR/.local/promoter/secrets" && chmod 700 . \
+      && chmod 644 app_db_password relay_db_password migrate_database_url database_url relay_database_url kek kek_id nats/*.creds)
     ok "secrets and NATS credentials already exist (kept)"
   else
     nsc_shim
