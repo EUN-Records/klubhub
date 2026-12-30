@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -80,7 +81,7 @@ type RepositoryIface interface {
 	MatchVenues(ctx context.Context, city string) ([]*MatchedVenue, error)
 
 	GetEPKExport(ctx context.Context, id uuid.UUID) (*EPKExportRef, error)
-	GetContactInfoJSON(ctx context.Context) (string, error)
+	GetDJContact(ctx context.Context) (djName, contactInfo string, err error)
 }
 
 // EmailServiceIface is the outbox surface the service sends through. The
@@ -414,17 +415,24 @@ func (s *Service) variables(contact *MatchedContact, slot *Slot, dj ContactInfo)
 	return vars
 }
 
-// djContactInfo parses user_settings.contact_info ({name, email, phone}).
-// A missing row or unparseable JSON yields an empty block — the send is
-// then refused with ErrNoReplyTo when the email is empty.
+// contactEmail finds an address in text. Keep in step with djContactFrom in
+// apps/dj/app/utils/outreach.ts, which feeds the preview.
+var contactEmail = regexp.MustCompile(`[^\s\p{Z}<>,;:()\[\]"|/@'][^\s\p{Z}<>,;:()\[\]"|/@]*@[^\s\p{Z}<>,;:()\[\]"|/@'!?]+\.[^\s\p{Z}<>,;:()\[\]"|/@'!?.]+`)
+
+// djContactInfo reads user_settings.contact_info: the text typed on the EPK
+// page, or an older {name, email, phone} JSON block. Without an address in it
+// the send is refused with ErrNoReplyTo.
 func (s *Service) djContactInfo(ctx context.Context) (ContactInfo, error) {
-	raw, err := s.repo.GetContactInfoJSON(ctx)
+	djName, raw, err := s.repo.GetDJContact(ctx)
 	if err != nil {
 		return ContactInfo{}, err
 	}
 	var ci ContactInfo
-	if raw != "" {
-		_ = json.Unmarshal([]byte(raw), &ci)
+	if json.Unmarshal([]byte(raw), &ci) != nil {
+		ci = ContactInfo{Email: contactEmail.FindString(raw)}
+	}
+	if ci.Name == "" {
+		ci.Name = djName
 	}
 	return ci, nil
 }

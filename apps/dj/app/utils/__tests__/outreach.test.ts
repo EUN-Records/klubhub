@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   deliveryLabel,
+  djContactFrom,
   formatMoneyAmount,
   formatSlotDate,
   formatSlotFee,
@@ -101,7 +102,7 @@ describe('requestErrorText', () => {
 
   it('maps the 422 reasons (OUTR-05/06 v2.1) — the DJ API puts the text in data.error', () => {
     expect(requestErrorText(err(422, 'contact has no email address'))).toContain('no email address')
-    expect(requestErrorText(err(422, 'no DJ contact email configured'))).toContain('Set your contact email')
+    expect(requestErrorText(err(422, 'no DJ contact email configured'))).toContain('BOOKING CONTACT on the EPK page')
     expect(requestErrorText(err(422, 'epk export has no garage object key'))).toContain('no file')
     expect(requestErrorText(err(422, 'validation failed: city: required'))).toBe('validation failed: city: required')
   })
@@ -158,5 +159,21 @@ describe('requestErrorText — provider-terms gate', () => {
   it('does not hijack the ordinary 422 reasons', () => {
     expect(requestErrorText({ statusCode: 422, data: { error: 'contact has no email address' } } as never))
       .toBe('This contact has no email address on file.')
+  })
+})
+
+describe('djContactFrom', () => {
+  it.each([
+    ['', ''],
+    ['Night Agency', ''],
+    ['@handle on Instagram', ''],
+    ['DJ@Berghain', ''],
+    ['Agency: jane@agency.example.', 'jane@agency.example'],
+    ['Jane <jane@agency.example>, +49', 'jane@agency.example'],
+    ["Agency\u00a0o'b+dj@a-b.co.uk/x", "o'b+dj@a-b.co.uk"],
+    ["'jane@agency.example'", 'jane@agency.example'],
+    ['{"email":"dj@klubhub.example"}', 'dj@klubhub.example'],
+  ])('finds the address in %j', (text, email) => {
+    expect(djContactFrom('Sam', text)).toEqual({ name: 'Sam', email, phone: '' })
   })
 })

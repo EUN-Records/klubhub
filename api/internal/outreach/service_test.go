@@ -226,8 +226,8 @@ func (f *fakeRepo) GetEPKExport(ctx context.Context, id uuid.UUID) (*EPKExportRe
 	return e, nil
 }
 
-func (f *fakeRepo) GetContactInfoJSON(ctx context.Context) (string, error) {
-	return f.contactInfo, nil
+func (f *fakeRepo) GetDJContact(ctx context.Context) (string, string, error) {
+	return "Settings DJ", f.contactInfo, nil
 }
 
 type fakeEmails struct {
@@ -972,5 +972,27 @@ func TestSendRequestAttestedStillValidates(t *testing.T) {
 	}
 	if errors.Is(err, ErrOutreachNotPermitted) {
 		t.Fatal("attested provider must not trip the gate")
+	}
+}
+
+func TestDJContactInfo(t *testing.T) {
+	for raw, want := range map[string]ContactInfo{
+		"":                                {Name: "Settings DJ"},
+		"Night Agency":                    {Name: "Settings DJ"},
+		"@handle on Instagram":            {Name: "Settings DJ"},
+		"DJ@Berghain":                     {Name: "Settings DJ"},
+		"dj@klubhub.example":              {Name: "Settings DJ", Email: "dj@klubhub.example"},
+		"Agency: jane@agency.example.":    {Name: "Settings DJ", Email: "jane@agency.example"},
+		"Jane <jane@agency.example>, +49": {Name: "Settings DJ", Email: "jane@agency.example"},
+		"Agency\u00a0o'b+dj@a-b.co.uk/x":  {Name: "Settings DJ", Email: "o'b+dj@a-b.co.uk"},
+		"'jane@agency.example'":           {Name: "Settings DJ", Email: "jane@agency.example"},
+		"a@one.example or b@two.example":  {Name: "Settings DJ", Email: "a@one.example"},
+		`{"email":"dj@klubhub.example"}`:  {Name: "Settings DJ", Email: "dj@klubhub.example"},
+		djInfoJSON():                      {Name: "Test DJ", Email: "dj@klubhub.example", Phone: "+49 123"},
+	} {
+		svc := &Service{repo: &fakeRepo{contactInfo: raw}}
+		if got, err := svc.djContactInfo(context.Background()); err != nil || got != want {
+			t.Errorf("%q: got %+v, err %v, want %+v", raw, got, err, want)
+		}
 	}
 }

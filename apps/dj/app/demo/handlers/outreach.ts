@@ -3,7 +3,7 @@
 import { uuid } from '../../../shared/finance-mock/rules'
 import type { Contact } from '../../types/gig'
 import type { AvailabilitySlot, MatchedContact, OutreachRequest, OutreachTemplate, SlotMatch, Suppression } from '../../types/outreach'
-import { formatSlotFee, renderRequestText } from '../../utils/outreach'
+import { djContactFrom, formatSlotFee, renderRequestText } from '../../utils/outreach'
 import { daysFrom } from '../lib/util'
 import type { DemoRouter } from '../router'
 import { apiError, json, noContent, notFound } from '../router'
@@ -203,11 +203,8 @@ export function registerOutreach(r: DemoRouter): void {
     if (!contact) return notFound()
     if (!contact.email) return apiError(422, 'contact has no email address')
     if (d.suppressions.some(s => s.email === contact.email.trim().toLowerCase())) return apiError(409, 'address is suppressed')
-    const info = c.state.settings.contact_info
-    let dj: Record<string, unknown> = {}
-    if (typeof info === 'object' && info !== null) dj = info as Record<string, unknown>
-    else if (typeof info === 'string' && info.includes('@')) dj = { email: info }
-    if (!String(dj.email ?? '').trim()) return apiError(422, 'no DJ contact email configured')
+    const dj = djContactFrom(String(c.state.settings.dj_name ?? ''), String(c.state.settings.contact_info ?? ''))
+    if (!dj.email) return apiError(422, 'no DJ contact email configured')
     const templateId = b.template_id == null ? null : String(b.template_id)
     const template = templateId ? d.templates.find(t => t.id === templateId) : d.templates.find(t => t.is_default)
     if (templateId && !template) return notFound()
@@ -229,7 +226,7 @@ export function registerOutreach(r: DemoRouter): void {
     const today = c.now().toISOString().slice(0, 10)
     if (d.requests.filter(x => x.created_at.slice(0, 10) === today).length >= 50) return apiError(429, 'daily outreach limit reached')
     const vars: Record<string, string> = {
-      dj_name: String(dj.name ?? c.state.settings.dj_name ?? ''), dj_email: String(dj.email), dj_phone: String(dj.phone ?? ''),
+      dj_name: dj.name, dj_email: dj.email, dj_phone: dj.phone,
       promoter_name: contact.name, promoter_company: contact.company ?? '', epk_link: '',
       city: slot?.city ?? '', country: slot?.country ?? '', date: slot?.date ?? '', genres: slot?.genres.join(', ') ?? '',
       fee: slot ? formatSlotFee(slot) : '', notes: slot?.notes ?? '',

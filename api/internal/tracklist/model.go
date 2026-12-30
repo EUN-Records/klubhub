@@ -26,6 +26,7 @@ type Tracklist struct {
 	CreatedAt       time.Time  `db:"created_at" json:"createdAt"`
 	UpdatedAt       time.Time  `db:"updated_at" json:"updatedAt"`
 	DeletedAt       *time.Time `db:"deleted_at" json:"-"`
+	TrackCount      int        `db:"-" json:"trackCount,omitempty"` // set by List only
 }
 
 // MarshalJSON exposes JSONB visible fields as their wire-level string array

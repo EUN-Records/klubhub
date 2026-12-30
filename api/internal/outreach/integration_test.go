@@ -841,3 +841,29 @@ func TestIntegrationMatchSlotsService(t *testing.T) {
 		t.Fatalf("contacts = %+v", m.Contacts)
 	}
 }
+
+// The EPK page saves the booking contact as the text the DJ typed, not JSON.
+func TestIntegrationSendRequestUsesTheBookingContactFromTheEPKPage(t *testing.T) {
+	r := newRig(t, 50)
+	ctx := context.Background()
+	r.cleanRequests(t)
+	r.setDJContactInfo(t, "Night Agency, bookings@klubhub.example")
+	r.exec(t, `UPDATE user_settings SET dj_name = 'Integration DJ'`)
+	contactID := r.seedPromoter(t, "Plain Paula", "paula@plain.example", "Plain City")
+
+	body := "Regards, {{dj_name}} <{{dj_email}}>"
+	req, err := r.svc.SendRequest(ctx, &SendRequestInput{ContactID: contactID, Body: &body})
+	if err != nil {
+		t.Fatalf("SendRequest: %v", err)
+	}
+	if req.Body != "Regards, Integration DJ <bookings@klubhub.example>" {
+		t.Errorf("body = %q", req.Body)
+	}
+	var replyTo string
+	if err := r.queryRow(t, `SELECT reply_to FROM email_messages WHERE id = $1`, *req.EmailMessageID).Scan(&replyTo); err != nil {
+		t.Fatal(err)
+	}
+	if replyTo != "bookings@klubhub.example" {
+		t.Errorf("reply_to = %q", replyTo)
+	}
+}

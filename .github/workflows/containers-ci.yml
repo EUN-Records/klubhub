@@ -9,7 +9,8 @@ on:
     paths:
       - 'apps/dj/**'
       - 'libs/ui/**'
-      - 'Dockerfile'
+      - 'api/**'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/containers-ci.yml'
       - 'package.json'
   workflow_dispatch:

@@ -107,6 +107,9 @@ describe('demo tracklists', () => {
     expect(res.body.tracks[0].bpm).toBe(124)
     expect(res.body.warnings).toHaveLength(1)
     const list = (await call(b, 'GET', '/api/v1/tracklists')).body.data
+    const detail = (await call(b, 'GET', `/api/v1/tracklists/${list[0].id}`)).body
+    expect(detail.tracks.length).toBeGreaterThan(0)
+    expect(list[0].trackCount).toBe(detail.tracks.length)
     expect(list[0].id).toBe(res.body.tracklist.id)
   })
 

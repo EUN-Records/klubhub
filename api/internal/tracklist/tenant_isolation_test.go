@@ -72,7 +72,7 @@ func TestIntegration_TracklistsAreIsolatedPerTenant(t *testing.T) {
 	if err := repo.SoftDelete(ctxB, a.ID); err != nil { // deleting what is not there is no error
 		t.Error(err)
 	}
-	if got, err := repo.List(ctxB); err != nil || len(got) != 1 || got[0].ID != b.ID {
+	if got, err := repo.List(ctxB); err != nil || len(got) != 1 || got[0].ID != b.ID || got[0].TrackCount != 1 {
 		t.Errorf("B listed %+v, err = %v", got, err)
 	}
 
