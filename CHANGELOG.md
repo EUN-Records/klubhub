@@ -6,15 +6,22 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
 ### Upgrade notes
 
-- Upgrade from `v1.4.0`. Migrations 042–046 run on start; after them,
+- Upgrade from `v1.4.0`. Migrations 042–046 run on start (Promoter runs
+  00021–00023); after them,
   `./klubhub rollback` to `v1.4.0` works, but going back to `v1.3.1` or older
   breaks the gig list and adding do-not-contact entries.
+- `./klubhub update` on `v1.3.1` or older can't reach a newer version, because
+  images moved to `ghcr.io/eun-records`. Go to `v1.4.0` with its own installer
+  first ([release notes](docs/release-notes/v1.5.0.md#upgrading)).
 - On the first start, hidden metadata is removed from the photos and post
   images already in storage. This runs once, in the background.
 - Existing calendar links keep working until you make a new one under
   Gigs → CALENDAR LINK → NEW LINK.
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.5.0`.
 
 ### Added
 
@@ -23,12 +30,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Promoter door: ADD A DOOR PHONE shows a QR code that sets up a phone without
   signing in on it. The code works once, for 10 minutes. The door app has a
   proper icon and shows how to add it to the home screen
-  ([guide](docs/DOOR.md)). Promoter runs migration 00021.
+  ([guide](docs/DOOR.md)).
 - Promoter door: works with gloves and cold hands. Bigger buttons and text, a
   shaky double tap counts once, UNDO no longer moves the buttons, the INSIDE
   count stays in view while scrolling, and the screen stays on where the phone
   allows it.
-
 - Promoter: EMERGENCY ERASE on every event lets an owner erase its guest data at
   any time, even during the night. It also revokes every door phone and signs
   everyone out ([guide](docs/DOOR.md#emergency-erase)).
