@@ -299,18 +299,23 @@ func (r *Repository) SoftDeletePost(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// ResetPostForRetry sets a post back to 'scheduled' with next_retry_at=NOW().
+// ResetPostForRetry sets a failed post back to 'scheduled' with
+// next_retry_at=NOW(). Any other status answers ErrEditBlocked: retrying a
+// published post would publish it twice.
 func (r *Repository) ResetPostForRetry(ctx context.Context, id uuid.UUID) error {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE scheduled_posts
 		SET status='scheduled', next_retry_at=NOW(), updated_at=NOW()
-		WHERE id=$1 AND deleted_at IS NULL`, id,
+		WHERE id=$1 AND deleted_at IS NULL AND status IN ('failed', 'permanently_failed')`, id,
 	)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+		if _, err := r.GetPost(ctx, id); err != nil {
+			return err
+		}
+		return ErrEditBlocked
 	}
 	return nil
 }

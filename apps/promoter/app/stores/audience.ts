@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type {
-  Contact, ContactInput, Counts, ImportResult, ImportRow, Segment, SegmentInput, StatusInput as AudienceStatusInput,
+  Contact, ContactInput, Counts, ImportResult, ImportRow, Page, Segment, SegmentInput, StatusInput as AudienceStatusInput,
 } from '~/types/audience'
 import { apiFetch, toApiError } from '~/utils/api'
 
-interface Filter { status?: string, source?: string, q?: string }
+interface Filter { status?: string, source?: string, q?: string, offset?: number }
 
 const emptyCounts = (): Counts => ({ all: 0, active: 0, unsubscribed: 0, bounced: 0, complained: 0 })
 
@@ -19,6 +19,7 @@ export const useAudienceStore = defineStore('audience', () => {
   const contacts = ref<Contact[]>([])
   const counts = ref<Counts>(emptyCounts())
   const segments = ref<Segment[]>([])
+  const hasMore = ref(false)
   const loading = ref(false)
   const error = ref<ReturnType<typeof toApiError> | null>(null)
   // Remembered so a reload after setStatus/importCSV can reapply whatever
@@ -51,24 +52,53 @@ export const useAudienceStore = defineStore('audience', () => {
     if (f.status) q.set('status', f.status)
     if (f.source) q.set('source', f.source)
     if (f.q) q.set('q', f.q)
+    if (f.offset) q.set('offset', String(f.offset))
     const s = q.toString()
     return s ? `?${s}` : ''
   }
 
+  /** Adds the next page to list; a contact that moved between pages stays once. */
+  async function withNextPage(list: Contact[], filter: Filter): Promise<Page> {
+    const page = await apiFetch<Page>(`/api/v1/audience/contacts${query({ ...filter, offset: list.length })}`)
+    const seen = new Set(list.map(c => c.id))
+    return { ...page, contacts: [...list, ...(page.contacts ?? []).filter(c => !seen.has(c.id))] }
+  }
+
   /** Loads contacts matching filter and every saved segment. Omitting
-   * filter reapplies whatever was last requested (see lastFilter). */
+   * filter reapplies whatever was last requested (see lastFilter) and keeps
+   * as many contacts loaded as before. */
   async function load(filter: Filter = lastFilter): Promise<void> {
+    const keep = filter === lastFilter ? contacts.value.length : 0
     lastFilter = filter
     loading.value = true
     error.value = null
     try {
-      const [page, segs] = await Promise.all([
-        apiFetch<{ contacts: Contact[], counts: Counts }>(`/api/v1/audience/contacts${query(filter)}`),
+      const [first, segs] = await Promise.all([
+        withNextPage([], filter),
         apiFetch<Segment[]>('/api/v1/audience/segments'),
       ])
+      let page = first
+      while (page.has_more && page.contacts.length < keep) page = await withNextPage(page.contacts, filter)
       contacts.value = page.contacts
       counts.value = page.counts
+      hasMore.value = page.has_more
       segments.value = segs ?? []
+    } catch (e) {
+      error.value = toApiError(e)
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function loadMore(): Promise<void> {
+    const filter = lastFilter
+    loading.value = true
+    error.value = null
+    try {
+      const page = await withNextPage(contacts.value, filter)
+      if (filter !== lastFilter) return // another tab was opened meanwhile
+      contacts.value = page.contacts
+      hasMore.value = page.has_more
     } catch (e) {
       error.value = toApiError(e)
     } finally {
@@ -153,8 +183,8 @@ export const useAudienceStore = defineStore('audience', () => {
   }
 
   return {
-    contacts, counts, segments, loading, error,
-    load, createContact, updateContact, setStatus, deleteContact, importCSV,
+    contacts, counts, segments, hasMore, loading, error,
+    load, loadMore, createContact, updateContact, setStatus, deleteContact, importCSV,
     createSegment, updateSegment, deleteSegment, exportUrl,
   }
 })

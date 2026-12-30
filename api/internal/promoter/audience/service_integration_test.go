@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -90,6 +91,40 @@ func TestCreateContact_RoundTrips(t *testing.T) {
 	}
 	if page.Counts.All != 1 || page.Counts.Active != 1 {
 		t.Fatalf("expected counts to reflect the new active contact, got %+v", page.Counts)
+	}
+}
+
+func TestListContacts_PagesWithoutConsentDetails(t *testing.T) {
+	f := setup(t)
+	rows := make([]audience.ImportRow, audience.PageSize+1)
+	for i := range rows {
+		rows[i] = audience.ImportRow{Name: fmt.Sprintf("Guest %d", i)}
+	}
+	in := consent(audience.BasisSoftOptIn)
+	in.IP = "203.0.113.7"
+	if _, err := f.svc.ImportCSV(f.ctx, rows, in, "local:test"); err != nil {
+		t.Fatal(err)
+	}
+	first, err := f.svc.ListContacts(f.ctx, audience.ContactFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, err := f.svc.ListContacts(f.ctx, audience.ContactFilter{Offset: audience.PageSize})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Contacts) != audience.PageSize || !first.HasMore || len(last.Contacts) != 1 || last.HasMore {
+		t.Fatalf("pages of %d (more %v) and %d (more %v)", len(first.Contacts), first.HasMore, len(last.Contacts), last.HasMore)
+	}
+	seen := map[string]bool{}
+	for _, c := range append(first.Contacts, last.Contacts...) {
+		seen[c.Name] = true
+		if c.ConsentIP != "" || c.ConsentFormText != "" {
+			t.Fatalf("the list carries consent details: %+v", c)
+		}
+	}
+	if len(seen) != len(rows) {
+		t.Fatalf("the pages hold %d different contacts, want %d", len(seen), len(rows))
 	}
 }
 

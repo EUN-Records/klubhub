@@ -148,7 +148,7 @@ type Contact struct {
 	ConsentBasis           string     `json:"consent_basis"`
 	ConsentRecordedAt      time.Time  `json:"consent_recorded_at"`
 	ConsentIP              string     `json:"consent_ip,omitempty"`
-	ConsentFormText        string     `json:"consent_form_text"`
+	ConsentFormText        string     `json:"consent_form_text,omitempty"`
 	DoubleOptInConfirmedAt *time.Time `json:"double_opt_in_confirmed_at,omitempty"`
 	CreatedAt              time.Time  `json:"created_at"`
 	UpdatedAt              time.Time  `json:"updated_at"`
@@ -168,12 +168,18 @@ type ContactFilter struct {
 	Status string
 	Source string
 	Q      string // exact lookup through the blind indexes (an email or full name)
+	Offset int    // contacts to skip, for the next page
 }
 
-// Page is the audience contact table: matching contacts plus tab counts.
+// PageSize is how many contacts one list request returns at most.
+const PageSize = 500
+
+// Page is one page of the audience contact table plus tab counts. Its contacts
+// come without the consent IP and form text, which no screen shows.
 type Page struct {
 	Contacts []Contact `json:"contacts"`
 	Counts   Counts    `json:"counts"`
+	HasMore  bool      `json:"has_more"`
 }
 
 // StatusInput changes one contact's subscription status (e.g. an inbound

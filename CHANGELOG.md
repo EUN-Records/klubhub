@@ -20,6 +20,22 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - The sample data of the Promoter dev server uses invented names only.
 - klubhub.io lists the KlubHub Promoter features one by one, like KlubHub DJ.
+- Promoter: the audience list loads 500 contacts at a time, with LOAD MORE.
+
+### Security
+
+- Social links in the press kit must be web links. A link that runs a script is
+  refused, and one saved earlier no longer runs.
+- Cover art is downloaded from public internet addresses only, never from the
+  server's own network.
+- Only a failed social post can be retried. Retrying a published one would have
+  posted it again.
+- Promoter: the audience list no longer carries each contact's consent IP
+  address and form text.
+- `scripts/backup.sh` writes archives only their owner can read. **Older
+  archives stay as they are:** run `chmod 600` on them once.
+- The nginx example in `docs/PRODUCTION.md` had no login. **If you copied it,
+  add one:** KlubHub DJ has none of its own, so anyone could open your install.
 
 ## [1.5.1] - 2026-12-30
 

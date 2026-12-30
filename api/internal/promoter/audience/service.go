@@ -230,7 +230,12 @@ func (s *Service) ListContacts(ctx context.Context, filter ContactFilter) (*Page
 			return err
 		}
 
-		if err := s.forEachContact(ctx, tx, tenant, filter, 5000, func(c Contact) error {
+		if err := s.forEachContact(ctx, tx, tenant, filter, PageSize+1, func(c Contact) error {
+			if len(page.Contacts) == PageSize {
+				page.HasMore = true
+				return nil
+			}
+			c.ConsentIP, c.ConsentFormText = "", ""
 			page.Contacts = append(page.Contacts, c)
 			return nil
 		}); err != nil {
@@ -270,7 +275,7 @@ func (s *Service) contactWhere(ctx context.Context, tx pgx.Tx, tenant uuid.UUID,
 
 // forEachContact runs fn once per contact matching filter, in creation
 // order, decrypted. limit caps the row count (0 = unlimited). ListContacts
-// (limit 5000, for the table view) and ExportContacts (unlimited: an org
+// (one page, for the table view) and ExportContacts (unlimited: an org
 // can hold up to MaxPerOrg contacts, and a silent truncation is worse than
 // a slow export) share this one query/scan/decrypt path instead of two
 // that would otherwise have to be kept in sync by hand.
@@ -279,9 +284,12 @@ func (s *Service) forEachContact(ctx context.Context, tx pgx.Tx, tenant uuid.UUI
 	if err != nil {
 		return err
 	}
-	query := `SELECT ` + contactCols + ` FROM audience_contacts ` + where + ` ORDER BY created_at DESC`
+	query := `SELECT ` + contactCols + ` FROM audience_contacts ` + where + ` ORDER BY created_at DESC, id`
 	if limit > 0 {
 		query += ` LIMIT ` + strconv.Itoa(limit)
+	}
+	if filter.Offset > 0 {
+		query += ` OFFSET ` + strconv.Itoa(filter.Offset)
 	}
 	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {

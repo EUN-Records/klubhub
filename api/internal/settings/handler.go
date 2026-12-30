@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	// Importing "net/http" shadows stdlib when this package also uses
 	// the same name; alias the platform one for clarity.
@@ -64,6 +66,13 @@ func (h *Handler) handlePut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	for name, link := range req.SocialLinks {
+		if !webLink(link) {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_link", name+" must be a web link (https://…)")
+			return
+		}
+	}
+
 	updated, err := h.svc.Update(r.Context(), req)
 	if err != nil {
 		if errors.Is(err, ErrConflict) {
@@ -76,6 +85,20 @@ func (h *Handler) handlePut(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, updated)
+}
+
+// webLink reports whether a social link is safe to show as a link: http(s),
+// empty, or still without a scheme (the editor saves while the DJ is typing).
+func webLink(v any) bool {
+	if v == nil {
+		return true
+	}
+	s, ok := v.(string)
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(s))
+	return err == nil && (u.Scheme == "" || u.Scheme == "http" || u.Scheme == "https")
 }
 
 // writeJSON serialises v as JSON with the given status code.

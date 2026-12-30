@@ -7,7 +7,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
+	"syscall"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -123,14 +126,41 @@ var _ ArtworkCacher = (*ArtworkCache)(nil)
 //   - 10s per-request timeout (covers TLS handshake + headers + body).
 //   - Body capped at 5 MiB; oversized responses abort and return an error.
 //   - Redirects denied by default (http.ErrUseLastResponse). Provider
-//     URLs are expected to resolve directly; if a future provider
-//     requires redirects, the policy must additionally validate that
-//     the resolved IP is not private/link-local/loopback.
+//     URLs are expected to resolve directly.
+//   - Only public addresses: see publicOnly.
 var artworkClient = &http.Client{
 	Timeout: 10 * time.Second,
+	Transport: &http.Transport{
+		// No proxy: publicOnly would check the proxy's address, not the target's.
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return artworkDialer.DialContext(ctx, network, addr)
+		},
+		ForceAttemptHTTP2: true,
+		IdleConnTimeout:   90 * time.Second,
+	},
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		return http.ErrUseLastResponse
 	},
+}
+
+var artworkDialer = &net.Dialer{Control: publicOnly}
+
+// sharedNet is carrier-grade NAT space (RFC 6598), which netip does not count
+// as private. Tailscale and some cloud metadata services use it.
+var sharedNet = netip.MustParsePrefix("100.64.0.0/10")
+
+// publicOnly refuses connections to the server's own network. It runs after
+// DNS, on the address actually dialled, so a host name cannot get around it.
+func publicOnly(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return err
+	}
+	ip := ap.Addr().Unmap()
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || sharedNet.Contains(ip) {
+		return fmt.Errorf("artwork host is not on the public internet: %s", ip)
+	}
+	return nil
 }
 
 // artworkBodyCap is the maximum response body size we accept (5 MiB).

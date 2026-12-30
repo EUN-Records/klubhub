@@ -1370,8 +1370,9 @@ export function audienceCounts(): AudienceCounts {
 
 export function audiencePage(filter: { status?: string, source?: string, q?: string }): AudiencePage {
   return {
-    contacts: audienceContactRows.filter(r => audienceMatches(filter, r)).map(audienceContactView),
+    contacts: audienceContactRows.filter(r => audienceMatches(filter, r)).map(r => ({ ...audienceContactView(r), consent_form_text: undefined })),
     counts: audienceCounts(),
+    has_more: false,
   }
 }
 

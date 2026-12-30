@@ -185,6 +185,7 @@ api_bind_addr = "[::]:3900"
         before_storage = storage('before-storage')
         run('backup', ['bash', str(REPO / 'scripts/backup.sh'), '-f', str(compose), str(work / 'backups')])
         archive, = (work / 'backups').glob('*.tar.gz')
+        assert archive.stat().st_mode & 0o077 == 0, 'the archive is readable by other users'
         sha = digest(archive)
         assert Path(str(archive) + '.sha256').read_text().split()[0] == sha
         extracted = Path(run('archive-preflight', ['python3', str(REPO / 'scripts/restore_support.py'),

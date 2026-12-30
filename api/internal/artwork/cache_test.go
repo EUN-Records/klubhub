@@ -136,3 +136,33 @@ func TestArtworkClient_BodyCapValue(t *testing.T) {
 		t.Fatalf("artworkBodyCap = %d; want 5 MiB (%d)", artworkBodyCap, 5<<20)
 	}
 }
+
+// The cover URL comes from outside, so it must not reach the server's network.
+func TestArtworkClient_RefusesInternalAddresses(t *testing.T) {
+	artworkDialer.Control = productionControl
+	t.Cleanup(func() { artworkDialer.Control = nil })
+
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits++ }))
+	defer srv.Close()
+	for _, u := range []string{srv.URL, strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)} {
+		if err := NewArtworkCache(nil, "b", "").Put(context.Background(), "t", "a", u); err == nil {
+			t.Errorf("Put(%s) succeeded; want it refused", u)
+		}
+	}
+	if hits != 0 {
+		t.Errorf("internal server was reached %d times", hits)
+	}
+
+	for addr, ok := range map[string]bool{
+		"93.184.216.34:443": true, "[2606:4700::1111]:443": true,
+		"127.0.0.1:80": false, "[::1]:80": false, "0.0.0.0:80": false,
+		"10.0.0.5:80": false, "172.18.0.2:3903": false, "192.168.1.1:80": false,
+		"169.254.169.254:80": false, "100.100.100.200:80": false,
+		"[fe80::1%en0]:80": false, "[fd00::1]:80": false, "[::ffff:10.0.0.5]:80": false,
+	} {
+		if err := publicOnly("tcp", addr, nil); (err == nil) != ok {
+			t.Errorf("publicOnly(%s) = %v; want allowed=%v", addr, err, ok)
+		}
+	}
+}

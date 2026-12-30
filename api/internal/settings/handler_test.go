@@ -191,3 +191,27 @@ func TestHandlerMethodNotAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestHandlerPut_SocialLinks(t *testing.T) {
+	clearSettings(t)
+	h := newHandler()
+	for link, want := range map[string]int{
+		`"https://soundcloud.com/dj"`: http.StatusOK,
+		`"HTTP://example.com"`:        http.StatusOK,
+		`"instagram.com/dj"`:          http.StatusOK,
+		`"htt"`:                       http.StatusOK,
+		`""`:                          http.StatusOK,
+		`null`:                        http.StatusOK,
+		`"javascript:alert(1)"`:       http.StatusUnprocessableEntity,
+		`" JavaScript:alert(1)"`:      http.StatusUnprocessableEntity,
+		`"java\tscript:alert(1)"`:     http.StatusUnprocessableEntity,
+		`"\u0001javascript:alert(1)"`: http.StatusUnprocessableEntity,
+		`"data:text/html,x"`:          http.StatusUnprocessableEntity,
+		`["javascript:alert(1)"]`:     http.StatusUnprocessableEntity,
+	} {
+		body := `{"dj_name":"DJ","social_links":{"website":` + link + `},"updated_at":"` + getToken(t, h) + `"}`
+		if rec := doReq(h, http.MethodPut, body); rec.Code != want {
+			t.Errorf("PUT link %s = %d, want %d: %s", link, rec.Code, want, rec.Body.String())
+		}
+	}
+}
