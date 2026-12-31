@@ -38,8 +38,10 @@ directly; moving them all to that style is a rewrite.
    (migration 042); billing profile, invoices, payments and finance entries
    (043); stored documents, sent emails and agreements (044); outreach slots,
    templates, sent log and suppressions (045); tracklists and tracks (047);
-   rider templates and gig riders (048); settings (049).
-3. Object storage keys, encryption keys and background workers per tenant.
+   rider templates and gig riders (048); settings (049); the press kit and its
+   exports (050).
+3. Object storage keys, encryption keys and background workers per tenant. The
+   EPK takes photo and stage plot keys from the client, so it must check them.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
    fallback and with a login role that is not a superuser. The calendar feed and
    the booking PDF are opened without a login, so their secret must then say
@@ -68,8 +70,8 @@ Until step 4 is done the app must not serve more than one DJ.
   the release before migration 045 must already use `ON CONFLICT DO NOTHING`.
   Rolling back past that release makes adding a suppression fail; existing ones
   still apply. The EPK content, the social account and the release checklist
-  template did it too; their migrations must wait for a release that saves
-  without naming the key.
+  template did it too. v1.6.0 is the first release that saves without naming the
+  key, so rolling back past it makes these saves fail.
 - Work that outlives its request uses `context.WithoutCancel`, which keeps the
   tenant. `context.Background()` would lose it.
 

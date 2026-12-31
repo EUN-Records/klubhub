@@ -18,11 +18,11 @@ var outreachTables = []string{"outreach_requests", "outreach_suppressions", "out
 
 // outreachBook is one DJ's data, with a row in every outreach table.
 type outreachBook struct {
-	tenant, contact uuid.UUID
-	slot            *Slot
-	template        *Template
-	suppression     *Suppression
-	request         *Request
+	tenant, contact, export uuid.UUID
+	slot                    *Slot
+	template                *Template
+	suppression             *Suppression
+	request                 *Request
 }
 
 // seedOutreach gives a new DJ the same slot, template name, default template
@@ -40,7 +40,7 @@ func seedOutreach(t *testing.T, r *rig, name string) (context.Context, outreachB
 	_, err := testDB.Exec(`INSERT INTO tenants (id, name) VALUES ($1, $2)`, b.tenant, name)
 	must(err)
 	t.Cleanup(func() {
-		for _, table := range append(append([]string{}, outreachTables...), "email_messages", "contacts", "user_settings") {
+		for _, table := range append(append([]string{}, outreachTables...), "epk_exports", "email_messages", "contacts", "user_settings") {
 			if _, err := testDB.Exec(`DELETE FROM `+table+` WHERE tenant_id = $1`, b.tenant); err != nil {
 				t.Errorf("clean up %s: %v", table, err)
 			}
@@ -60,6 +60,9 @@ func seedOutreach(t *testing.T, r *rig, name string) (context.Context, outreachB
 	b.suppression, err = r.repo.AddSuppression(ctx, &SuppressionCreate{Email: "stop@isolation.example", Reason: name})
 	must(err)
 	b.request, err = r.svc.SendRequest(ctx, &SendRequestInput{ContactID: b.contact, AvailabilitySlotID: &b.slot.ID})
+	must(err)
+	must(testPool.QueryRow(ctx, `INSERT INTO epk_exports (minio_path) VALUES ('') RETURNING id`).Scan(&b.export))
+	_, err = testPool.Exec(ctx, `UPDATE outreach_requests SET epk_export_id = $1`, b.export)
 	must(err)
 	return ctx, b
 }
@@ -96,6 +99,8 @@ func TestIntegration_OutreachIsIsolatedPerTenant(t *testing.T) {
 	refused("lifted A's suppression", r.repo.DeleteSuppression(ctxB, a.suppression.ID), ErrNotFound)
 	_, err = r.svc.SendRequest(ctxB, &SendRequestInput{ContactID: a.contact})
 	refused("wrote to A's contact", err, ErrNotFound)
+	_, err = r.repo.GetEPKExport(ctxB, a.export)
+	refused("read A's EPK export", err, ErrNotFound)
 	if got, err := r.repo.GetDefaultTemplate(ctxA); err != nil || got.ID != a.template.ID {
 		t.Errorf("A's default template = %+v, err = %v", got, err)
 	}
@@ -139,6 +144,7 @@ func TestIntegration_OutreachRequestsCannotPointAtAnotherTenant(t *testing.T) {
 		"contact_id":           a.contact,
 		"availability_slot_id": a.slot.ID,
 		"template_id":          a.template.ID,
+		"epk_export_id":        a.export,
 		"email_message_id":     *a.request.EmailMessageID,
 	} {
 		_, err := testPool.Exec(ctxB, `UPDATE outreach_requests SET `+column+` = $1 WHERE id = $2`, target, b.request.ID)
@@ -147,7 +153,7 @@ func TestIntegration_OutreachRequestsCannotPointAtAnotherTenant(t *testing.T) {
 
 	// Deleting what a request points at clears the link and keeps the request.
 	for table, id := range map[string]uuid.UUID{
-		"outreach_availability_slots": a.slot.ID, "outreach_templates": a.template.ID, "email_messages": *a.request.EmailMessageID,
+		"outreach_availability_slots": a.slot.ID, "outreach_templates": a.template.ID, "epk_exports": a.export, "email_messages": *a.request.EmailMessageID,
 	} {
 		if _, err := testPool.Exec(ctxA, `DELETE FROM `+table+` WHERE id = $1`, id); err != nil {
 			t.Errorf("delete from %s: %v", table, err)
@@ -157,7 +163,7 @@ func TestIntegration_OutreachRequestsCannotPointAtAnotherTenant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("A lost the request: %v", err)
 	}
-	if got.AvailabilitySlotID != nil || got.TemplateID != nil || got.EmailMessageID != nil {
+	if got.AvailabilitySlotID != nil || got.TemplateID != nil || got.EPKExportID != nil || got.EmailMessageID != nil {
 		t.Errorf("A's request still links to deleted rows: %+v", got)
 	}
 }

@@ -25,6 +25,7 @@ type mockStorage struct {
 	presignURL string
 	presignErr error
 	putData   map[string][]byte // key -> data for GetObject simulation
+	deleted   []string
 }
 
 func (m *mockStorage) PutObject(_ context.Context, _, key string, r io.Reader, _ int64, _ string) error {
@@ -39,7 +40,8 @@ func (m *mockStorage) PutObject(_ context.Context, _, key string, r io.Reader, _
 	return nil
 }
 
-func (m *mockStorage) DeleteObject(_ context.Context, _, _ string) error {
+func (m *mockStorage) DeleteObject(_ context.Context, _, key string) error {
+	m.deleted = append(m.deleted, key)
 	return m.deleteErr
 }
 
@@ -220,8 +222,21 @@ func TestService_DeletePhoto_OK(t *testing.T) {
 	err := svc.DeletePhoto(context.Background(), photoPath)
 
 	require.NoError(t, err)
-	// Verify the upsert was called with path removed.
-	require.NotNil(t, repo.content)
+	assert.Equal(t, []string{"epk/photos/other.jpg"}, repo.content.PhotoPaths)
+	assert.Equal(t, []string{photoPath}, stor.deleted)
+}
+
+// The path comes from the client: only a photo of this press kit may go.
+func TestService_DeletePhoto_NotInThisPressKit(t *testing.T) {
+	repo := &mockRepo{content: &EPKContent{PhotoPaths: []string{"epk/photos/own.jpg"}}}
+	stor := &mockStorage{}
+	svc := newTestService(repo, stor, &mockSettingsSvc{})
+
+	err := svc.DeletePhoto(context.Background(), "invoices/someone-else.pdf")
+
+	require.ErrorIs(t, err, epk.ErrNotFound)
+	assert.Empty(t, stor.deleted)
+	assert.Equal(t, []string{"epk/photos/own.jpg"}, repo.content.PhotoPaths)
 }
 
 // TestService_GeneratePDF_OK verifies GeneratePDF returns a download URL and inserts an export row.

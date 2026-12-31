@@ -34,7 +34,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool}
 }
 
-// GetContent returns the singleton epk_content row, or nil if none exists yet.
+// GetContent returns the tenant's only epk_content row, or nil if none exists yet.
 func (r *Repository) GetContent(ctx context.Context) (*EPKContent, error) {
 	row := r.pool.QueryRow(ctx, `
 		SELECT id, bio_short, bio_long, tech_rider, stage_plot_path,
@@ -46,9 +46,8 @@ func (r *Repository) GetContent(ctx context.Context) (*EPKContent, error) {
 	return scanContent(row)
 }
 
-// UpsertContent updates the singleton row, creating it first if needed. It must
-// not name the unique index in ON CONFLICT, because that index will get a
-// tenant and this version must keep working after a rollback (ADR 0008).
+// UpsertContent updates the tenant's only row, creating it first if needed. Row
+// level security keeps the UPDATE to that row (ADR 0008).
 // Only non-nil fields in req are applied; JSONB slices/maps replace existing values when provided.
 func (r *Repository) UpsertContent(ctx context.Context, req UpsertEPKContentRequest) (*EPKContent, error) {
 	// Encode JSONB fields.
