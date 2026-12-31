@@ -22,12 +22,9 @@ import (
 	"github.com/klubhub/dj/api/internal/social"
 )
 
-// tenantKeys gives the three tables a tenant and a unique key per tenant, as
+// tenantKeys gives the other two tables a tenant and a unique key per tenant, as
 // their own migrations will (ADR 0008). Drop each part when its migration lands.
 const tenantKeys = `
-	DROP INDEX epk_content_singleton;
-	ALTER TABLE epk_content ADD COLUMN tenant_id UUID NOT NULL, ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id')::uuid;
-	CREATE UNIQUE INDEX epk_content_singleton ON epk_content (tenant_id);
 	DROP INDEX release_checklist_templates_singleton_idx;
 	ALTER TABLE release_checklist_templates ADD COLUMN tenant_id UUID NOT NULL, ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id')::uuid;
 	CREATE UNIQUE INDEX release_checklist_templates_singleton_idx ON release_checklist_templates (tenant_id);

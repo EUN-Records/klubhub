@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -255,18 +256,22 @@ func (s *Service) UploadPhoto(ctx context.Context, data []byte, mimeType string)
 }
 
 // DeletePhoto removes the photo from Garage and from the photo_paths JSONB array.
+// The path comes from the client, so only a photo of this press kit is deleted.
 func (s *Service) DeletePhoto(ctx context.Context, path string) error {
+	content, err := s.GetContent(ctx)
+	if err != nil {
+		return fmt.Errorf("get content for photo delete: %w", err)
+	}
+	if !slices.Contains(content.PhotoPaths, path) {
+		return ErrNotFound
+	}
+
 	// Remove from Garage.
 	if err := s.storage.DeleteObject(ctx, storageBucket, path); err != nil {
 		return fmt.Errorf("delete photo from storage: %w", err)
 	}
 
 	// Remove from photo_paths.
-	content, err := s.GetContent(ctx)
-	if err != nil {
-		return fmt.Errorf("get content for photo delete: %w", err)
-	}
-
 	updated := make([]string, 0, len(content.PhotoPaths))
 	for _, p := range content.PhotoPaths {
 		if p != path {

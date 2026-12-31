@@ -12,6 +12,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   email address in it. Until now they were always refused. The signature uses
   the DJ name from the same page.
 - Tracklists: the list shows how many tracks each one has, not always 0.
+- EPK: deleting a photo only works for a photo of the press kit. Before, any
+  stored file could be deleted by its path.
 - Installs that follow `main` get server-only changes too: they now build a new
   KlubHub DJ image.
 
