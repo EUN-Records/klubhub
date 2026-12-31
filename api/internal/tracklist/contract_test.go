@@ -77,6 +77,7 @@ func TestListContractUsesCamelCaseRawArray(t *testing.T) {
 		TrackRangeEnd:   10,
 		CreatedAt:       createdAt,
 		UpdatedAt:       createdAt,
+		TrackCount:      2,
 	}}})
 
 	recorder := httptest.NewRecorder()
@@ -100,7 +101,7 @@ func TestListContractUsesCamelCaseRawArray(t *testing.T) {
 	}
 	wantKeys := []string{
 		"id", "title", "sourceFormat", "rawFilePath", "preset", "visibleFields",
-		"bgMode", "bgValue", "maxTracks", "trackRangeStart", "trackRangeEnd", "createdAt", "updatedAt",
+		"bgMode", "bgValue", "maxTracks", "trackRangeStart", "trackRangeEnd", "createdAt", "updatedAt", "trackCount",
 	}
 	if len(tracklists[0]) != len(wantKeys) {
 		t.Fatalf("keys = %v, want exactly %v", mapKeys(tracklists[0]), wantKeys)

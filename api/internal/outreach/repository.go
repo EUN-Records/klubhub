@@ -565,22 +565,17 @@ func (r *Repository) GetEPKExport(ctx context.Context, id uuid.UUID) (*EPKExport
 	return &e, nil
 }
 
-// GetContactInfoJSON returns the raw user_settings.contact_info JSON text
-// (the {name, email, phone} block the EPK contact section writes), or "" when
-// no settings row exists yet.
-func (r *Repository) GetContactInfoJSON(ctx context.Context) (string, error) {
-	var raw string
-	err := r.pool.QueryRow(ctx, `
-		SELECT contact_info
+// GetDJContact returns the DJ name and the raw contact_info from
+// user_settings, both "" when no settings row exists yet.
+func (r *Repository) GetDJContact(ctx context.Context) (djName, contactInfo string, err error) {
+	err = r.pool.QueryRow(ctx, `
+		SELECT dj_name, contact_info
 		FROM user_settings
 		WHERE deleted_at IS NULL
 		ORDER BY created_at ASC
-		LIMIT 1`).Scan(&raw)
+		LIMIT 1`).Scan(&djName, &contactInfo)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return "", "", nil
 	}
-	if err != nil {
-		return "", err
-	}
-	return raw, nil
+	return djName, contactInfo, err
 }

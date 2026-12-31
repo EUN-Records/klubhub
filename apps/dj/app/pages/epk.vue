@@ -403,7 +403,7 @@ async function handleExportPdf() {
             id="epk-contact"
             class="hud-input"
             :value="contactInfo"
-            placeholder="Email or agency"
+            placeholder="Email, or agency and email"
             style="margin-bottom:12px;"
             @input="onContact"
           >

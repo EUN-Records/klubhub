@@ -26,7 +26,9 @@ function titleFrom(filename: string): string {
 }
 
 export function registerTracklists(r: DemoRouter): void {
-  r.on('GET', '/api/v1/tracklists', (_req, c) => json({ data: c.state.tracklists }))
+  r.on('GET', '/api/v1/tracklists', (_req, c) => json({
+    data: c.state.tracklists.map((t) => ({ ...t, trackCount: c.state.tracks[t.id]?.length ?? 0 })),
+  }))
 
   r.on('POST', '/api/v1/tracklists/upload', async (req, c) => {
     const file = req.body instanceof FormData ? req.body.get('file') : null

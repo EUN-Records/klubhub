@@ -174,8 +174,8 @@ type EPKExportRef struct {
 	GarageObjectKey string
 }
 
-// ContactInfo is the DJ's own contact block (user_settings.contact_info
-// JSON {name, email, phone}) — the source of {{dj_*}} variables and the
+// ContactInfo is the DJ's own contact block (from user_settings, see
+// djContactInfo) — the source of {{dj_*}} variables and the
 // ReplyTo of every outreach email (OUTR-06 v2.1).
 type ContactInfo struct {
 	Name  string `json:"name"`

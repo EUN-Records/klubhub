@@ -195,7 +195,8 @@ func (r *Repository) List(ctx context.Context) ([]Tracklist, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, title, source_format, raw_file_path, preset, visible_fields, 
 		       bg_mode, bg_value, max_tracks, track_range_start, track_range_end,
-		       created_at, updated_at, deleted_at
+		       created_at, updated_at, deleted_at,
+		       (SELECT count(*) FROM tracks t WHERE t.tracklist_id = tracklists.id AND t.deleted_at IS NULL)
 		FROM tracklists 
 		WHERE deleted_at IS NULL
 		ORDER BY created_at DESC`)
@@ -210,7 +211,7 @@ func (r *Repository) List(ctx context.Context) ([]Tracklist, error) {
 		err := rows.Scan(
 			&tl.ID, &tl.Title, &tl.SourceFormat, &tl.RawFilePath, &tl.Preset, &tl.VisibleFields,
 			&tl.BgMode, &tl.BgValue, &tl.MaxTracks, &tl.TrackRangeStart, &tl.TrackRangeEnd,
-			&tl.CreatedAt, &tl.UpdatedAt, &tl.DeletedAt,
+			&tl.CreatedAt, &tl.UpdatedAt, &tl.DeletedAt, &tl.TrackCount,
 		)
 		if err != nil {
 			return nil, err

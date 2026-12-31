@@ -5,7 +5,7 @@ import { FileText, Send } from 'lucide-vue-next'
 import { useOutreachStore } from '~/stores/outreach'
 import { useSettingsStore } from '~/stores/settings'
 import type { AvailabilitySlot, MatchedContact } from '~/types/outreach'
-import { OUTREACH_VARIABLES, renderRequestText, requestErrorText, requestVariables } from '~/utils/outreach'
+import { OUTREACH_VARIABLES, djContactFrom, renderRequestText, requestErrorText, requestVariables } from '~/utils/outreach'
 
 /**
  * Composer (04.10-04): one booking-request email to a matched promoter
@@ -28,18 +28,8 @@ const sending = ref(false)
 const notice = ref('')
 const errorText = ref('')
 
-/** The DJ's own contact block (user_settings.contact_info) — the {{dj_*}}
- * variables and the ReplyTo of every outreach email (OUTR-06 v2.1). */
-const djContact = computed(() => {
-  let email = ''
-  let phone = ''
-  try {
-    const parsed = JSON.parse(settings.contactInfo || '{}') as { name?: string, email?: string, phone?: string }
-    email = parsed.email ?? ''
-    phone = parsed.phone ?? ''
-  } catch { /* unparseable contact_info renders empty */ }
-  return { name: settings.djName, email, phone }
-})
+/** The {{dj_*}} variables and the ReplyTo of every outreach email (OUTR-06 v2.1). */
+const djContact = computed(() => djContactFrom(settings.djName, settings.contactInfo))
 
 const previewVars = computed(() => requestVariables({
   djName: djContact.value.name,

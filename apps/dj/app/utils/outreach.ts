@@ -2,7 +2,7 @@
 // (the server re-renders authoritatively at send) and the send-error copy.
 // Mirrors api/internal/outreach (variables, formatFee, the handler's error
 // map). The DJ side is single-user: no tenant scoping, no sealed columns.
-import type { AvailabilitySlot, MatchedContact, OutreachRequest, RequestStatus } from '~/types/outreach'
+import type { AvailabilitySlot, DjContactInfo, MatchedContact, OutreachRequest, RequestStatus } from '~/types/outreach'
 
 /** Variables the booking-request templates may use (SPEC §7). */
 export const OUTREACH_VARIABLES = [
@@ -60,6 +60,21 @@ export function requestVariables(input: RequestPreviewInput): Record<string, str
   return vars
 }
 
+// Keep in step with contactEmail in api/internal/outreach/service.go.
+const CONTACT_EMAIL = /[^\s<>,;:()[\]"|/@'][^\s<>,;:()[\]"|/@]*@[^\s<>,;:()[\]"|/@'!?]+\.[^\s<>,;:()[\]"|/@'!?.]+/
+
+/** The DJ's contact from user settings, as the server reads it: the text typed
+ * on the EPK page, or an older {name, email, phone} JSON block. */
+export function djContactFrom(djName: string, contactInfo: string): DjContactInfo {
+  let info: Partial<DjContactInfo> | null
+  try {
+    info = JSON.parse(contactInfo)
+  } catch {
+    info = { email: contactInfo.match(CONTACT_EMAIL)?.[0] }
+  }
+  return { name: info?.name || djName, email: info?.email ?? '', phone: info?.phone ?? '' }
+}
+
 /** Tiny {{var}} substitution for the live preview. Unknown variables render
  * empty, like the server's render. */
 export function renderRequestText(text: string, vars: Record<string, string>): string {
@@ -100,7 +115,7 @@ export function requestErrorText(e: OutreachApiError | null): string {
       }
       if (text.includes('no email')) return 'This contact has no email address on file.'
       if (text.includes('no DJ contact email')) {
-        return 'Set your contact email in Settings → EPK contact info so promoters can reply.'
+        return 'Add your email address to BOOKING CONTACT on the EPK page so promoters can reply.'
       }
       if (text.includes('no garage object key')) return 'This EPK export has no file: export a fresh PDF and try again.'
       return text || 'The booking request was rejected.'

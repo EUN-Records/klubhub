@@ -130,7 +130,7 @@ onMounted(() => {
             {{ item.title || item.filename || 'Untitled' }}
           </div>
           <div class="spost-meta" style="margin-top:2px;">
-            <span class="data-frag" style="margin-right:4px;">{{ item.trackCount || item.track_count || 0 }} TRK</span>
+            <span class="data-frag" style="margin-right:4px;">{{ item.trackCount ?? 0 }} TRK</span>
             <span v-if="item.createdAt || item.created_at">
               {{ new Date(item.createdAt || item.created_at).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }).toUpperCase() }}
             </span>

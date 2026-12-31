@@ -12,6 +12,8 @@ export interface Tracklist {
   trackRangeEnd: number;
   createdAt: string;
   updatedAt: string;
+  /** Only the list sends it, and not for an empty tracklist. */
+  trackCount?: number;
 }
 
 export interface Track {
