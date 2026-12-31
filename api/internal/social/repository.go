@@ -23,7 +23,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool}
 }
 
-// GetAccount returns the single social account, or nil if none exists.
+// GetAccount returns the tenant's only social account, or nil if none exists.
 func (r *Repository) GetAccount(ctx context.Context) (*SocialAccount, error) {
 	var a SocialAccount
 	err := r.pool.QueryRow(ctx, `
@@ -45,8 +45,8 @@ func (r *Repository) GetAccount(ctx context.Context) (*SocialAccount, error) {
 	return &a, nil
 }
 
-// UpsertAccount inserts or updates a social account (keyed by platform). It
-// does not name the unique key in ON CONFLICT (see epk.UpsertContent).
+// UpsertAccount inserts or updates the tenant's account on a platform. Row level
+// security keeps the UPDATE to that account (ADR 0008).
 func (r *Repository) UpsertAccount(ctx context.Context, acc SocialAccount) (*SocialAccount, error) {
 	var result SocialAccount
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {

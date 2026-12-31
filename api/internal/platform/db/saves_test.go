@@ -22,15 +22,12 @@ import (
 	"github.com/klubhub/dj/api/internal/social"
 )
 
-// tenantKeys gives the other two tables a tenant and a unique key per tenant, as
-// their own migrations will (ADR 0008). Drop each part when its migration lands.
+// tenantKeys gives the checklist template a tenant and a unique key per tenant,
+// as its own migration will (ADR 0008). Drop it when that migration lands.
 const tenantKeys = `
 	DROP INDEX release_checklist_templates_singleton_idx;
 	ALTER TABLE release_checklist_templates ADD COLUMN tenant_id UUID NOT NULL, ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id')::uuid;
-	CREATE UNIQUE INDEX release_checklist_templates_singleton_idx ON release_checklist_templates (tenant_id);
-	ALTER TABLE social_accounts DROP CONSTRAINT social_accounts_platform_unique;
-	ALTER TABLE social_accounts ADD COLUMN tenant_id UUID NOT NULL, ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id')::uuid;
-	ALTER TABLE social_accounts ADD CONSTRAINT social_accounts_platform_unique UNIQUE (tenant_id, platform);`
+	CREATE UNIQUE INDEX release_checklist_templates_singleton_idx ON release_checklist_templates (tenant_id);`
 
 // The single-row saves must work with today's unique keys and, after a
 // rollback, with keys that include the tenant.
