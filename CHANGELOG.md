@@ -6,6 +6,22 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.1] - 2027-01-01
+
+### Upgrade notes
+
+- Upgrade from `v1.4.0` or later. Migrations 050–051 run on start; Promoter has
+  none.
+- Update to `v1.6.0` first if you want to be able to roll back.
+  `./klubhub rollback` to `v1.6.0` works with the migrated database. On an older
+  version, saving the press kit and connecting Instagram fail.
+- `docker-compose.prod.yml` defaults `IMAGE_TAG` to `v1.6.1`.
+
+### Changed
+
+- Groundwork for several DJs per install: the press kit, the Instagram account
+  and scheduled posts belong to a tenant. Nothing changes in use.
+
 ### Fixed
 
 - Earnings: receipts can be added to an entry. Until now every upload was
