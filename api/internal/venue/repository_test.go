@@ -399,3 +399,15 @@ func names(venues []*venue.Venue) []string {
 	}
 	return out
 }
+
+// The API sends these lists as they are: nil would reach the browser as null.
+func TestRepository_EmptyListsAreNotNil(t *testing.T) {
+	clearVenues(t)
+	repo := venue.NewRepository(testPool)
+	if got, err := repo.List(context.Background(), nil, nil); err != nil || got == nil {
+		t.Errorf("List = %v, %v, want an empty list", got, err)
+	}
+	if got, err := repo.SearchByName(context.Background(), "nobody", 5); err != nil || got == nil {
+		t.Errorf("SearchByName = %v, %v, want an empty list", got, err)
+	}
+}

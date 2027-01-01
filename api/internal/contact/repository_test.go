@@ -374,3 +374,15 @@ func TestRepositorySearchByName_CaseInsensitiveAndLimited(t *testing.T) {
 		t.Errorf("SearchByName(ma, 1) = %+v, want [Mara]", limited)
 	}
 }
+
+// The API sends these lists as they are: nil would reach the browser as null.
+func TestRepository_EmptyListsAreNotNil(t *testing.T) {
+	clearContacts(t)
+	repo := contact.NewRepository(testPool)
+	if got, err := repo.List(context.Background(), nil, nil); err != nil || got == nil {
+		t.Errorf("List = %v, %v, want an empty list", got, err)
+	}
+	if got, err := repo.SearchByName(context.Background(), "nobody", 5); err != nil || got == nil {
+		t.Errorf("SearchByName = %v, %v, want an empty list", got, err)
+	}
+}

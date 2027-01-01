@@ -54,7 +54,7 @@ func (r *Repository) ListSlots(ctx context.Context) ([]*Slot, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Slot
+	out := []*Slot{}
 	for rows.Next() {
 		s, err := scanSlot(rows)
 		if err != nil {
@@ -132,7 +132,7 @@ func (r *Repository) ListTemplates(ctx context.Context) ([]*Template, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Template
+	out := []*Template{}
 	for rows.Next() {
 		t, err := scanTemplate(rows)
 		if err != nil {
@@ -349,7 +349,7 @@ func (r *Repository) ListRequests(ctx context.Context) ([]*Request, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Request
+	out := []*Request{}
 	for rows.Next() {
 		q, err := scanRequest(rows)
 		if err != nil {
@@ -404,7 +404,7 @@ func (r *Repository) ListSuppressions(ctx context.Context) ([]*Suppression, erro
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Suppression
+	out := []*Suppression{}
 	for rows.Next() {
 		var s Suppression
 		if err := rows.Scan(&s.ID, &s.Email, &s.Reason, &s.CreatedAt); err != nil {
@@ -512,7 +512,7 @@ func (r *Repository) MatchContacts(ctx context.Context, city string) ([]*Matched
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*MatchedContact
+	out := []*MatchedContact{}
 	for rows.Next() {
 		var c MatchedContact
 		var company *string
@@ -538,7 +538,7 @@ func (r *Repository) MatchVenues(ctx context.Context, city string) ([]*MatchedVe
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*MatchedVenue
+	out := []*MatchedVenue{}
 	for rows.Next() {
 		var v MatchedVenue
 		if err := rows.Scan(&v.ID, &v.Name, &v.City); err != nil {

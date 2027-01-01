@@ -140,7 +140,7 @@ func (r *Repository) List(ctx context.Context, f GigFilter) ([]*Gig, error) {
 	}
 	defer rows.Close()
 
-	var gigs []*Gig
+	gigs := []*Gig{}
 	for rows.Next() {
 		var g Gig
 		err := rows.Scan(
@@ -489,7 +489,7 @@ func (r *Repository) Autocomplete(ctx context.Context, q string, limit int) ([]*
 	}
 	defer rows.Close()
 
-	var gigs []*Gig
+	gigs := []*Gig{}
 	for rows.Next() {
 		var g Gig
 		err := rows.Scan(

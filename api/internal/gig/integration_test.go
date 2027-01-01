@@ -574,3 +574,14 @@ func TestIntegration_MigrationsRunClean(t *testing.T) {
 			t.Fatalf("POST bad tracklist UUID: status=%d want 400", rec2.Code)
 		}
 	}
+
+// The API sends this list as it is: nil would reach the browser as null.
+func TestAutocomplete_EmptyListIsNotNil(t *testing.T) {
+	if testPool == nil {
+		t.Skip("integration: no test pool")
+	}
+	got, err := gig.NewRepository(testPool).Autocomplete(context.Background(), "no gig has this name", 5)
+	if err != nil || got == nil {
+		t.Errorf("Autocomplete = %v, %v, want an empty list", got, err)
+	}
+}

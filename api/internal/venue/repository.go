@@ -75,7 +75,7 @@ func (r *Repository) List(ctx context.Context, name, city *string) ([]*Venue, er
 	}
 	defer rows.Close()
 
-	var venues []*Venue
+	venues := []*Venue{}
 	for rows.Next() {
 		var v Venue
 		err := rows.Scan(
@@ -225,7 +225,7 @@ func (r *Repository) SearchByName(ctx context.Context, query string, limit int) 
 	}
 	defer rows.Close()
 
-	var venues []*Venue
+	venues := []*Venue{}
 	for rows.Next() {
 		var v Venue
 		err := rows.Scan(
