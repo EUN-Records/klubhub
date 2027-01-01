@@ -84,7 +84,7 @@ func (r *Repository) List(ctx context.Context, name *string, contactType *Contac
 	}
 	defer rows.Close()
 
-	var contacts []*Contact
+	contacts := []*Contact{}
 	for rows.Next() {
 		var c Contact
 		err := rows.Scan(
@@ -233,7 +233,7 @@ func (r *Repository) SearchByName(ctx context.Context, query string, limit int) 
 	}
 	defer rows.Close()
 
-	var contacts []*Contact
+	contacts := []*Contact{}
 	for rows.Next() {
 		var c Contact
 		err := rows.Scan(

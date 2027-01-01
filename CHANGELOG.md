@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Outreach: the page opens on a new install. Until now it crashed while there
+  were no open dates, sent requests or do-not-contact entries.
+
 ## [1.6.1] - 2027-01-01
 
 ### Upgrade notes
