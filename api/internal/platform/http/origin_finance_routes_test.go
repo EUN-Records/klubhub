@@ -1,11 +1,16 @@
 package http_test
 
 import (
+	"bytes"
+	"context"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/klubhub/dj/api/internal/finance"
 	"github.com/klubhub/dj/api/internal/platform/config"
 	apphttp "github.com/klubhub/dj/api/internal/platform/http"
@@ -67,5 +72,62 @@ func TestDJRouterPreservesBodyLimitsContract(t *testing.T) {
 	router.ServeHTTP(rec, r)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "invalid JSON body") || repo.creates != 0 || sender.calls != 0 {
 		t.Fatalf("inner cap status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+type receiptService struct {
+	finance.AttachmentServiceIface
+	content []byte
+}
+
+func (s *receiptService) Add(_ context.Context, _ uuid.UUID, filename string, content io.ReadSeeker) (*finance.EntryAttachment, error) {
+	var err error
+	s.content, err = io.ReadAll(content)
+	return &finance.EntryAttachment{Filename: filename}, err
+}
+
+// Receipts are the only finance route that takes a file; the rest stay JSON-only.
+func TestDJFinanceReceiptUploadPassesBoundary(t *testing.T) {
+	noop := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+	svc := &receiptService{}
+	mux := finance.NewMux(noop, noop, noop, noop, noop, noop, noop, noop).WithAttachments(finance.NewAttachmentHandler(svc))
+	router := apphttp.NewRouter(&config.Config{CORSOrigin: "https://dj.example"}, nil, nil, zerolog.Nop(), noop, noop, noop, noop, noop, noop, noop, mux, noop, noop)
+	const entry = "entries/11111111-1111-1111-1111-111111111111"
+	for _, tc := range []struct {
+		path, origin string
+		want         int
+	}{
+		{entry + "/attachments", "http://dj.example", 201},
+		{entry + "/attachments", "", 201},
+		{entry + "/attachments", "https://hostile.example", 403},
+		{entry + "/attachments/22222222-2222-2222-2222-222222222222", "", 415},
+		{entry, "", 415},
+		{"entries", "", 415},
+		{"invoices", "", 415},
+	} {
+		t.Run(tc.path+" origin="+tc.origin, func(t *testing.T) {
+			svc.content = nil
+			var body bytes.Buffer
+			mw := multipart.NewWriter(&body)
+			part, err := mw.CreateFormFile("file", "receipt.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = part.Write([]byte("receipt"))
+			_ = mw.Close()
+			r := httptest.NewRequest("POST", "http://dj.example/api/v1/finance/"+tc.path, &body)
+			r.Header.Set("Content-Type", mw.FormDataContentType())
+			if tc.origin != "" {
+				r.Header.Set("Origin", tc.origin)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, r)
+			if rec.Code != tc.want {
+				t.Fatalf("status=%d want=%d body=%s", rec.Code, tc.want, rec.Body.String())
+			}
+			if got := string(svc.content); (tc.want == 201) != (got == "receipt") {
+				t.Fatalf("service received %q", got)
+			}
+		})
 	}
 }

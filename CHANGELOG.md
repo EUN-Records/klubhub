@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Earnings: receipts can be added to an entry. Until now every upload was
+  refused.
 - Outreach: booking requests go out when BOOKING CONTACT on the EPK page has an
   email address in it. Until now they were always refused. The signature uses
   the DJ name from the same page.
