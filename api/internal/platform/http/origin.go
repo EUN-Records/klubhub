@@ -5,6 +5,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -60,7 +61,8 @@ func UnsafeRequestBoundary(trustedOrigin string) func(http.Handler) http.Handler
 			types := r.Header.Values("Content-Type")
 			if len(types) > 0 || (r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0) {
 				media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-				upload := strings.HasPrefix(r.URL.Path, "/api/v1/epk/") || strings.HasPrefix(r.URL.Path, "/api/v1/social/") || strings.HasPrefix(r.URL.Path, "/api/v1/tracklists/")
+				receipt, _ := path.Match("/api/v1/finance/entries/*/attachments", r.URL.Path)
+				upload := receipt || strings.HasPrefix(r.URL.Path, "/api/v1/epk/") || strings.HasPrefix(r.URL.Path, "/api/v1/social/") || strings.HasPrefix(r.URL.Path, "/api/v1/tracklists/")
 				if len(types) != 1 || err != nil || (media != "application/json" && !(media == "multipart/form-data" && params["boundary"] != "" && upload)) {
 					unsafeRequestError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "use application/json or a supported multipart upload")
 					return

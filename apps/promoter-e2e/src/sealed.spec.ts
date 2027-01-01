@@ -162,6 +162,7 @@ test.describe('sealed tier and ban list (mock API)', () => {
     // (ADMIT is not clicked: door.spec counts occupancy on this shared mock event in parallel.)
     await expect(card.getByTestId('door-admit')).toBeEnabled();
     await expect(card.getByTestId('door-admit')).toHaveText('MANAGER DECIDED? TAP TO ADMIT');
+    await page.waitForTimeout(170); // slower than a bounce: HIDE can appear where SHOW REASON was
     await warning.getByTestId('door-ban-hide').click();
     await expect(warning.getByTestId('door-ban-reasons')).toHaveCount(0);
     await expect(warning.getByTestId('door-ban-hidden')).toBeVisible();
