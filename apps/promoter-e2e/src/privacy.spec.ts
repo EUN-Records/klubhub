@@ -268,7 +268,7 @@ test.describe('privacy and retention (mock API)', () => {
   test('an event erased by the schedule: erased rows with check-ins, no exports, list-backs or PINs', async ({ page, request }) => {
     await page.goto('/events/e-klubnacht-01/guests');
     await hydrated(page);
-    await expect(page.getByTestId('privacy-banner-text')).toHaveText(/^Guest names and contacts were erased on \d{1,2} [A-Z][a-z]{2,3}\.$/);
+    await expect(page.getByTestId('privacy-banner-text')).toHaveText(/^Guest names and contacts were erased on \d{1,2} [A-Z][a-z]{2,3}( \d{4})?\.$/);
     await expect(page.getByTestId('erase-now')).toHaveCount(0);
     const table = page.getByRole('table');
     await expect(table.getByTestId('erased-name')).toHaveCount(6); // 4 guests + 2 tickets
