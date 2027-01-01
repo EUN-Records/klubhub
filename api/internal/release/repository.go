@@ -330,7 +330,8 @@ func (r *Repository) GetChecklistTemplate(ctx context.Context) ([]string, error)
 }
 
 // SaveChecklistTemplate stores the default template for future releases. It
-// does not name the unique index in ON CONFLICT (see epk.UpsertContent).
+// does not name the unique index in ON CONFLICT, because that index will get a
+// tenant and this version must keep working after a rollback (ADR 0008).
 func (r *Repository) SaveChecklistTemplate(ctx context.Context, labels []string) error {
 	raw, err := json.Marshal(labels)
 	if err != nil {

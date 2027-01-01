@@ -39,9 +39,10 @@ directly; moving them all to that style is a rewrite.
    (043); stored documents, sent emails and agreements (044); outreach slots,
    templates, sent log and suppressions (045); tracklists and tracks (047);
    rider templates and gig riders (048); settings (049); the press kit and its
-   exports (050).
+   exports (050); the Instagram account and scheduled posts (051).
 3. Object storage keys, encryption keys and background workers per tenant. The
-   EPK takes photo and stage plot keys from the client, so it must check them.
+   EPK and the scheduled posts take image keys from the client, so they must
+   check them.
 4. Login (Zitadel) sets the tenant; shared mode opens the pool without a
    fallback and with a login role that is not a superuser. The calendar feed and
    the booking PDF are opened without a login, so their secret must then say
